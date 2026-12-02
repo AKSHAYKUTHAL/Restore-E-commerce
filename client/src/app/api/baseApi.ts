@@ -11,6 +11,7 @@ type ErrorResponse = string | { title: string } | { errors: string[] };
 
 const customBaseQuery = fetchBaseQuery({
   baseUrl: "https://localhost:5054/api",
+  credentials: "include",
 });
 
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 1000));

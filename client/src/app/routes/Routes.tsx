@@ -7,6 +7,8 @@ import AboutPage from "../../features/about/AboutPage";
 import ContactsPage from "../../features/contact/ContactsPage";
 import ServerError from "../errors/ServerError";
 import NotFound from "../errors/NotFound";
+import CartPage from "../../features/cart/CartPage";
+import CheckoutPage from "../../features/checkout/CheckoutPage";
 
 export const router = createBrowserRouter([
   {
@@ -18,6 +20,9 @@ export const router = createBrowserRouter([
       { path: "/catalog/:id", element: <ProductDetails /> },
       { path: "/about", element: <AboutPage /> },
       { path: "/contacts", element: <ContactsPage /> },
+      { path: "/cart", element: <CartPage /> },
+      { path: "/checkout", element: <CheckoutPage /> },
+
       { path: "/server-error", element: <ServerError /> },
       { path: "/not-found", element: <NotFound /> },
       {
