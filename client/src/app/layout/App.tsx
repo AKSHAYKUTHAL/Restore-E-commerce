@@ -6,7 +6,7 @@ import {
   ThemeProvider,
 } from "@mui/material";
 import Navbar from "./Navbar";
-import { Outlet } from "react-router-dom";
+import { Outlet, ScrollRestoration } from "react-router-dom";
 import { useAppSelector } from "../store/store";
 
 function App() {
@@ -24,6 +24,7 @@ function App() {
 
   return (
     <ThemeProvider theme={theme}>
+      <ScrollRestoration />
       <CssBaseline />
       <Navbar />
       <Box
