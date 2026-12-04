@@ -14,7 +14,7 @@ const customBaseQuery = fetchBaseQuery({
   credentials: "include",
 });
 
-const sleep = () => new Promise((resolve) => setTimeout(resolve, 1000));
+const sleep = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 export const baseQueryWithErrorHandling = async (
   args: string | FetchArgs,
