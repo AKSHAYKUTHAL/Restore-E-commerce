@@ -3,6 +3,8 @@ import type { IProduct } from "./product";
 export interface ICart {
   cartId: string;
   items: Item[];
+  clientSecret?: string;
+  paymentId?: string;
 }
 
 export class Item {

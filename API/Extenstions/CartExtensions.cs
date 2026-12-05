@@ -1,5 +1,6 @@
 using API.DTOs;
 using API.Entities;
+using Microsoft.EntityFrameworkCore;
 
 namespace API.Extenstions;
 
@@ -10,17 +11,28 @@ public static class CartExtensions
         return new CartDto
         {
             CartId = cart.CartId,
-            Items = cart.Items.Select(x => new CartItemDto
-            {
-                ProductId = x.ProductId,
-                Name = x.Product.Name,
-                Price = x.Product.Price,
-                Brand = x.Product.Brand,
-                Type = x.Product.Type,
-                PictureUrl = x.Product.PictureUrl,
-                Quantity = x.Quantity
-            }).ToList()
+            ClientSecret = cart.ClientSecret,
+            PaymentIntentId = cart.PaymentIntentId,
+            Items = cart
+                .Items.Select(x => new CartItemDto
+                {
+                    ProductId = x.ProductId,
+                    Name = x.Product.Name,
+                    Price = x.Product.Price,
+                    Brand = x.Product.Brand,
+                    Type = x.Product.Type,
+                    PictureUrl = x.Product.PictureUrl,
+                    Quantity = x.Quantity,
+                })
+                .ToList(),
         };
+    }
 
+    public static async Task<Cart?> GetCartWithItems(this IQueryable<Cart> query, string? cartId)
+    {
+        return await query
+            .Include(x => x.Items)
+                .ThenInclude(x => x.Product)
+            .FirstOrDefaultAsync(x => x.CartId == cartId);
     }
 }
