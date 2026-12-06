@@ -2,7 +2,7 @@ using System.Text.Json;
 using API.RequestHelpers;
 using Microsoft.Net.Http.Headers;
 
-namespace API.Extenstions;
+namespace API.Extensions;
 
 public static class HttpExtensions
 {

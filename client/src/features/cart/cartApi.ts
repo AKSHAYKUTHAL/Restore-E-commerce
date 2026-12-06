@@ -107,6 +107,7 @@ export const cartApi = createApi({
         dispatch(
           cartApi.util.updateQueryData("fetchCart", undefined, (draft) => {
             draft.items = [];
+            draft.cartId = "";
           }),
         );
         Cookies.remove("cartId");

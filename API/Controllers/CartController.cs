@@ -2,7 +2,7 @@ using System;
 using API.Data;
 using API.DTOs;
 using API.Entities;
-using API.Extenstions;
+using API.Extensions;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 

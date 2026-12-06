@@ -8,10 +8,7 @@ import { cartApi } from "../../features/cart/cartApi";
 import { catalogSlice } from "../../features/catalog/catalogSlice";
 import { accountApi } from "../../features/account/accountApi";
 import { checkoutApi } from "../../features/checkout/CheckoutApi";
-
-// export function configureTheStore() {
-//   return legacy_createStore(counterReducer);
-// }
+import { orderApi } from "../../features/orders/orderApi";
 
 export const store = configureStore({
   reducer: {
@@ -20,6 +17,7 @@ export const store = configureStore({
     [cartApi.reducerPath]: cartApi.reducer,
     [accountApi.reducerPath]: accountApi.reducer,
     [checkoutApi.reducerPath]: checkoutApi.reducer,
+    [orderApi.reducerPath]: orderApi.reducer,
     counter: counterSlice.reducer,
     ui: uiSlice.reducer,
     catalog: catalogSlice.reducer,
@@ -31,6 +29,7 @@ export const store = configureStore({
       cartApi.middleware,
       accountApi.middleware,
       checkoutApi.middleware,
+      orderApi.middleware,
     ),
 });
 

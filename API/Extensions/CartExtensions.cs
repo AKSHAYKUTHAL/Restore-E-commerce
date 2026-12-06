@@ -2,7 +2,7 @@ using API.DTOs;
 using API.Entities;
 using Microsoft.EntityFrameworkCore;
 
-namespace API.Extenstions;
+namespace API.Extensions;
 
 public static class CartExtensions
 {

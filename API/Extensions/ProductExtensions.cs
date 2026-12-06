@@ -1,6 +1,6 @@
 using API.Entities;
 
-namespace API.Extenstions;
+namespace API.Extensions;
 
 public static class ProductExtensions
 {

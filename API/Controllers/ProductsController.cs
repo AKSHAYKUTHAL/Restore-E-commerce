@@ -1,6 +1,6 @@
 using API.Data;
 using API.Entities;
-using API.Extenstions;
+using API.Extensions;
 using API.RequestHelpers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
