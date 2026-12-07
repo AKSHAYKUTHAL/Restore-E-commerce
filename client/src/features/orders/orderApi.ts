@@ -5,9 +5,11 @@ import type { IOrder, ICreateOrder } from "../../app/models/order";
 export const orderApi = createApi({
   reducerPath: "orderApi",
   baseQuery: baseQueryWithErrorHandling,
+  tagTypes: ["Orders"],
   endpoints: (builder) => ({
     fetchOrders: builder.query<IOrder[], void>({
       query: () => "orders",
+      providesTags: ["Orders"],
     }),
     fetchOrderDetailed: builder.query<IOrder, number>({
       query: (id) => ({
@@ -20,6 +22,10 @@ export const orderApi = createApi({
         method: "POST",
         body: order,
       }),
+      onQueryStarted: async (_, { dispatch, queryFulfilled }) => {
+        await queryFulfilled;
+        dispatch(orderApi.util.invalidateTags(["Orders"]));
+      },
     }),
   }),
 });

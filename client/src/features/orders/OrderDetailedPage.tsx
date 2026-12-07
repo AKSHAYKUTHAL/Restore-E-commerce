@@ -173,6 +173,12 @@ export default function OrderDetailedPage() {
                   </Box>
                 </TableCell>
                 <TableCell
+                  align="right"
+                  sx={{ p: 4 }}
+                >
+                  {currencyFormat(item.price)}
+                </TableCell>
+                <TableCell
                   align="center"
                   sx={{ p: 4 }}
                 >
@@ -182,7 +188,7 @@ export default function OrderDetailedPage() {
                   align="right"
                   sx={{ p: 4 }}
                 >
-                  {currencyFormat(item.price)}
+                  {currencyFormat(item.price * item.quantity)}
                 </TableCell>
               </TableRow>
             ))}
