@@ -16,5 +16,19 @@ export default function RequiredAuth() {
     );
   }
 
+  const adminRoutes = ["/inventory", "admin-dashboard"];
+
+  if (
+    adminRoutes.includes(location.pathname) &&
+    !user.roles.includes("Admin")
+  ) {
+    return (
+      <Navigate
+        to="/"
+        replace
+      />
+    );
+  }
+
   return <Outlet />;
 }
