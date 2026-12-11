@@ -3,12 +3,17 @@ using API.Data;
 using API.DTOs;
 using API.Entities;
 using API.Extensions;
+using API.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace API.Controllers;
 
-public class CartController(StoreContext context) : BaseApiController
+public class CartController(
+    StoreContext context,
+    DiscountService discountService,
+    PaymentsService paymentsService
+) : BaseApiController
 {
     [HttpGet]
     public async Task<ActionResult<CartDto>> GetCart()
@@ -63,6 +68,55 @@ public class CartController(StoreContext context) : BaseApiController
             return Ok();
 
         return BadRequest("Problem updating the cart");
+    }
+
+    [HttpPost("{code}")]
+    public async Task<ActionResult<CartDto>> AddCouponCode(string code)
+    {
+        var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
+
+        if (cart == null || string.IsNullOrEmpty(cart.ClientSecret))
+            return BadRequest("Unable to apply a coupon: cart not found or checkout not started");
+
+        var coupon = await discountService.GetCouponFromPromoCode(code);
+
+        if (coupon == null)
+            return BadRequest("Invalid coupon code");
+
+        // Same coupon already on the cart: nothing to change
+        if (cart.Coupon?.CouponId == coupon.CouponId)
+            return cart.ToDto();
+
+        cart.Coupon = coupon;
+
+        await paymentsService.CreateOrUpdatePaymentIntent(cart);
+
+        var result = await context.SaveChangesAsync() > 0;
+
+        if (result)
+            return cart.ToDto();
+
+        return BadRequest("Problem applying the promo code");
+    }
+
+    [HttpDelete("remove-coupon")]
+    public async Task<ActionResult> RemoveCouponFromCart()
+    {
+        var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
+
+        if (cart == null || string.IsNullOrEmpty(cart.ClientSecret))
+            return BadRequest("Some issue");
+
+        cart.Coupon = null;
+
+        await paymentsService.CreateOrUpdatePaymentIntent(cart, removeDiscount: true);
+
+        var result = await context.SaveChangesAsync() > 0;
+
+        if (result)
+            return Ok();
+
+        return BadRequest("Problm removing the coupon");
     }
 
     private Cart CreateCart()

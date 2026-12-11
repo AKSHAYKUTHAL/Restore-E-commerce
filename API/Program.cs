@@ -1,3 +1,4 @@
+using API.Controllers;
 using API.Data;
 using API.Entities;
 using API.Middleware;
@@ -23,6 +24,7 @@ builder.Services.AddAutoMapper(cfg => { }, AppDomain.CurrentDomain.GetAssemblies
 builder.Services.AddTransient<ExceptionMiddleware>();
 builder.Services.AddScoped<PaymentsService>();
 builder.Services.AddScoped<ImageService>();
+builder.Services.AddScoped<DiscountService>();
 builder
     .Services.AddIdentityApiEndpoints<User>(opt =>
     {

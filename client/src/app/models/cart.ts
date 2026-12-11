@@ -5,6 +5,7 @@ export interface ICart {
   items: Item[];
   clientSecret?: string;
   paymentId?: string;
+  coupon?: ICoupon | null;
 }
 
 export class Item {
@@ -25,4 +26,12 @@ export class Item {
   brand: string;
   type: string;
   quantity: number;
+}
+
+export interface ICoupon {
+  name: string;
+  amountOff?: number | null;
+  percentOff?: number | null;
+  promotionCode: string;
+  couponId: string;
 }

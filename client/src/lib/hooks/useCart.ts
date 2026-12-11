@@ -7,13 +7,29 @@ import {
 export const useCart = () => {
   const { data: cart } = useFetchCartQuery();
   const [clearCart] = useClearCartMutation();
+
   const subtotal =
     cart?.items.reduce(
       (sum: number, item: Item) => sum + item.price * item.quantity,
       0,
     ) ?? 0;
-  const deliveryFee = subtotal > 10000 ? 0 : 500;
-  const total = subtotal + deliveryFee;
 
-  return { cart, subtotal, deliveryFee, total, clearCart };
+  const deliveryFee = subtotal > 10000 ? 0 : 500;
+
+  let discount = 0;
+
+  if (cart?.coupon) {
+    if (cart.coupon.amountOff) {
+      discount = cart.coupon.amountOff;
+    } else if (cart.coupon.percentOff) {
+      discount = Math.round(subtotal * (cart.coupon.percentOff / 100));
+    }
+  }
+
+  // Never discount more than the subtotal (same clamp as the API)
+  discount = Math.min(discount, subtotal);
+
+  const total = subtotal - discount + deliveryFee;
+
+  return { cart, subtotal, deliveryFee, discount, total, clearCart };
 };
