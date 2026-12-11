@@ -9,10 +9,28 @@ import {
 import { currencyFormat } from "../../../lib/util";
 import { Link, useLocation } from "react-router-dom";
 import { useCart } from "../../../lib/hooks/useCart";
+import { useState, type FormEvent } from "react";
+import {
+  useAddCouponMutation,
+  useRemoveCouponMutation,
+} from "../../../features/cart/cartApi";
 
 export default function OrderSummary() {
-  const { subtotal, deliveryFee } = useCart();
+  const { cart, subtotal, deliveryFee, discount, total } = useCart();
   const location = useLocation();
+  const [code, setCode] = useState("");
+  const [addCoupon, { isLoading: addingCoupon }] = useAddCouponMutation();
+  const [removeCoupon, { isLoading: removingCoupon }] =
+    useRemoveCouponMutation();
+
+  const isCheckout = location.pathname.includes("checkout");
+
+  const handleSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!code.trim()) return;
+    await addCoupon(code.trim());
+    setCode("");
+  };
 
   return (
     <Box
@@ -51,10 +69,7 @@ export default function OrderSummary() {
             mb={1}
           >
             <Typography color="textSecondary">Discount</Typography>
-            <Typography color="success">
-              {/* TODO */}
-              -$0.00
-            </Typography>
+            <Typography color="success">{currencyFormat(discount)}</Typography>
           </Box>
           <Box
             display="flex"
@@ -71,12 +86,12 @@ export default function OrderSummary() {
             mb={1}
           >
             <Typography color="textSecondary">Total</Typography>
-            <Typography>{currencyFormat(subtotal + deliveryFee)}</Typography>
+            <Typography>{currencyFormat(total)}</Typography>
           </Box>
         </Box>
 
         <Box mt={2}>
-          {!location.pathname.includes("checkout") && (
+          {!isCheckout && (
             <Button
               component={Link}
               to="/checkout"
@@ -98,33 +113,67 @@ export default function OrderSummary() {
         </Box>
       </Paper>
 
-      {/* Coupon Code Section */}
-      <Paper sx={{ width: "100%", borderRadius: 3, p: 3 }}>
-        <form>
-          <Typography
-            variant="subtitle1"
-            component="label"
-          >
-            Do you have a voucher code?
-          </Typography>
+      {isCheckout && (
+        <Paper sx={{ width: "100%", borderRadius: 3, p: 3 }}>
+          <form onSubmit={handleSubmit}>
+            <Typography
+              variant="subtitle1"
+              component="label"
+            >
+              Do you have a voucher code?
+            </Typography>
 
-          <TextField
-            label="Voucher code"
-            variant="outlined"
-            fullWidth
-            sx={{ my: 2 }}
-          />
+            {cart?.coupon && (
+              <Box
+                display="flex"
+                justifyContent="space-between"
+                alignItems="center"
+                mt={1}
+              >
+                <Typography
+                  variant="body2"
+                  color="success.main"
+                >
+                  {cart.coupon.promotionCode} applied
+                  {cart.coupon.percentOff
+                    ? ` (${cart.coupon.percentOff}% off)`
+                    : cart.coupon.amountOff
+                      ? `(${currencyFormat(cart.coupon.amountOff)})`
+                      : ""}
+                </Typography>
+                <Button
+                  size="small"
+                  color="error"
+                  onClick={() => removeCoupon()}
+                  disabled={removingCoupon}
+                >
+                  Remove
+                </Button>
+              </Box>
+            )}
 
-          <Button
-            type="submit"
-            variant="contained"
-            color="primary"
-            fullWidth
-          >
-            Apply code
-          </Button>
-        </form>
-      </Paper>
+            <TextField
+              label="Voucher code"
+              variant="outlined"
+              fullWidth
+              sx={{ my: 2 }}
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              disabled={!!cart?.coupon}
+            />
+
+            <Button
+              type="submit"
+              variant="contained"
+              color="primary"
+              fullWidth
+              disabled={!!cart?.coupon || addingCoupon || !code.trim()}
+            >
+              Apply code
+            </Button>
+          </form>
+        </Paper>
+      )}
     </Box>
   );
 }

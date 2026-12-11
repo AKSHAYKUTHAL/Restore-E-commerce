@@ -113,6 +113,42 @@ export const cartApi = createApi({
         Cookies.remove("cartId");
       },
     }),
+    addCoupon: builder.mutation<ICart, string>({
+      query: (promoCode) => ({
+        url: `cart/${promoCode}`,
+        method: "POST",
+      }),
+      onQueryStarted: async (_, { dispatch, queryFulfilled }) => {
+        try {
+          const { data: updateCart } = await queryFulfilled;
+          dispatch(
+            cartApi.util.updateQueryData("fetchCart", undefined, (draft) => {
+              Object.assign(draft, updateCart);
+            }),
+          );
+        } catch (error) {
+          console.log(error);
+        }
+      },
+    }),
+    removeCoupon: builder.mutation<ICart, void>({
+      query: () => ({
+        url: `cart/remove-coupon`,
+        method: "DELETE",
+      }),
+      onQueryStarted: async (_, { dispatch, queryFulfilled }) => {
+        try {
+          await queryFulfilled;
+          dispatch(
+            cartApi.util.updateQueryData("fetchCart", undefined, (draft) => {
+              draft.coupon = null;
+            }),
+          );
+        } catch (error) {
+          console.log(error);
+        }
+      },
+    }),
   }),
 });
 
@@ -121,4 +157,6 @@ export const {
   useAddCartItemMutation,
   useRemoveCartItemMutation,
   useClearCartMutation,
+  useAddCouponMutation,
+  useRemoveCouponMutation,
 } = cartApi;

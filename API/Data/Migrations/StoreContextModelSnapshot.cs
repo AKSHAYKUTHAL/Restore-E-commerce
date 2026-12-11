@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210025719_PublicIdAdded";
+    public override string LastMigrationId => "20261210150423_AddCoupons";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -436,6 +436,43 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasKey("UserId", "LoginProvider", "Name");
 
                 b.ToTable("AspNetUserTokens");
+            });
+
+        modelBuilder.Entity("API.Entities.Cart", b =>
+            {
+                b.OwnsOne("API.Entities.AppCoupon", "Coupon", b1 =>
+                    {
+                        b1.Property<int>("CartId")
+                            .HasColumnType("int");
+
+                        b1.Property<long?>("AmountOff")
+                            .HasColumnType("bigint");
+
+                        b1.Property<string>("CouponId")
+                            .IsRequired()
+                            .HasColumnType("nvarchar(max)");
+
+                        b1.Property<string>("Name")
+                            .IsRequired()
+                            .HasColumnType("nvarchar(max)");
+
+                        b1.Property<decimal?>("PercentOff")
+                            .HasPrecision(5, 2)
+                            .HasColumnType("decimal(5,2)");
+
+                        b1.Property<string>("PromotionCode")
+                            .IsRequired()
+                            .HasColumnType("nvarchar(max)");
+
+                        b1.HasKey("CartId");
+
+                        b1.ToTable("Carts");
+
+                        b1.WithOwner()
+                            .HasForeignKey("CartId");
+                    });
+
+                b.Navigation("Coupon");
             });
 
         modelBuilder.Entity("API.Entities.CartItem", b =>

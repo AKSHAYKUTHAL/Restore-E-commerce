@@ -13,6 +13,7 @@ public static class CartExtensions
             CartId = cart.CartId,
             ClientSecret = cart.ClientSecret,
             PaymentIntentId = cart.PaymentIntentId,
+            Coupon = cart.Coupon,
             Items = cart
                 .Items.Select(x => new CartItemDto
                 {
