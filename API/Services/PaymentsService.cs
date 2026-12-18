@@ -49,4 +49,21 @@ public class PaymentsService(IConfiguration config, DiscountService discountServ
         }
         return intent;
     }
+
+    /// <summary>
+    /// Cancels a payment that hasn't completed. Paid, processing and already canceled
+    /// payments are returned unchanged.
+    /// </summary>
+    public async Task<PaymentIntent> CancelUnlessPaid(string paymentIntentId)
+    {
+        StripeConfiguration.ApiKey = config["StripeSettings:SecretKey"];
+
+        var service = new PaymentIntentService();
+        var intent = await service.GetAsync(paymentIntentId);
+
+        if (intent.Status is "succeeded" or "processing" or "canceled")
+            return intent;
+
+        return await service.CancelAsync(paymentIntentId);
+    }
 }

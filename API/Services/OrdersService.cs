@@ -1,0 +1,226 @@
+using API.Data;
+using API.DTOs;
+using API.Entities;
+using API.Entities.OrderAggregate;
+using API.Extensions;
+using Microsoft.EntityFrameworkCore;
+
+namespace API.Services;
+
+public record PlaceOrderResult(Order? Order, string? Error);
+
+/// <summary>
+/// Owns the order status and stock rules. An order holds stock in every status except
+/// PaymentFailed, so stock only moves when an order enters or leaves that status.
+/// </summary>
+public class OrdersService(
+    StoreContext context,
+    DiscountService discountService,
+    ILogger<OrdersService> logger
+)
+{
+    private const int MaxAttempts = 3;
+
+    public async Task<PlaceOrderResult> PlaceOrder(
+        string? cartId,
+        string buyerEmail,
+        CreateOrderDto orderDto
+    )
+    {
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            try
+            {
+                return await TryPlaceOrder(cartId, buyerEmail, orderDto);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // Another request changed the same product: start again from fresh stock levels
+                context.ChangeTracker.Clear();
+            }
+        }
+
+        return new(null, "These items are in high demand right now. Please try again");
+    }
+
+    public async Task MarkPaymentSucceeded(string paymentIntentId, long amountPaid)
+    {
+        var order =
+            await GetOrder(paymentIntentId)
+            ?? throw new InvalidOperationException($"No order for payment {paymentIntentId}");
+
+        // Stripe can deliver the same event more than once
+        if (order.OrderStatus is OrderStatus.PaymentReceived or OrderStatus.PaymentMismatch)
+            return;
+
+        // A late failure event released the stock, but the customer has now paid
+        if (order.OrderStatus == OrderStatus.PaymentFailed)
+            await TakeStockForPaidOrder(order);
+
+        order.OrderStatus =
+            order.GetTotal() == amountPaid
+                ? OrderStatus.PaymentReceived
+                : OrderStatus.PaymentMismatch;
+
+        var cart = await context.Carts.FirstOrDefaultAsync(x =>
+            x.PaymentIntentId == paymentIntentId
+        );
+
+        if (cart != null)
+            context.Carts.Remove(cart);
+
+        await context.SaveChangesAsync();
+    }
+
+    public async Task MarkPaymentFailed(string paymentIntentId, bool intentCanceled = false)
+    {
+        if (intentCanceled)
+        {
+            // A canceled intent can't be reused, so the next checkout must create a new one
+            var cart = await context.Carts.FirstOrDefaultAsync(x =>
+                x.PaymentIntentId == paymentIntentId
+            );
+
+            if (cart != null)
+            {
+                cart.PaymentIntentId = null;
+                cart.ClientSecret = null;
+            }
+        }
+
+        var order = await GetOrder(paymentIntentId);
+
+        if (order?.OrderStatus == OrderStatus.Pending)
+        {
+            await ReleaseStock(order);
+            order.OrderStatus = OrderStatus.PaymentFailed;
+        }
+
+        await context.SaveChangesAsync();
+    }
+
+    private async Task<PlaceOrderResult> TryPlaceOrder(
+        string? cartId,
+        string buyerEmail,
+        CreateOrderDto orderDto
+    )
+    {
+        var cart = await context.Carts.GetCartWithItems(cartId);
+
+        if (cart == null || cart.Items.Count == 0)
+            return new(null, "Cart is empty or not found");
+
+        if (string.IsNullOrEmpty(cart.PaymentIntentId))
+            return new(null, "Your checkout session has expired. Please refresh the page");
+
+        var order = await GetOrder(cart.PaymentIntentId);
+
+        if (order?.OrderStatus is OrderStatus.PaymentReceived or OrderStatus.PaymentMismatch)
+            return new(null, "This order has already been paid");
+
+        // Retrying an unpaid order: give back what it holds before reserving again
+        if (order?.OrderStatus == OrderStatus.Pending)
+            await ReleaseStock(order);
+
+        if (cart.Items.Any(x => x.Product.QuantityInStock < x.Quantity))
+        {
+            // Nothing has been saved, so drop the in-memory stock changes
+            context.ChangeTracker.Clear();
+            return new(null, "Some items out of stock");
+        }
+
+        var items = cart.Items.Select(CreateOrderItem).ToList();
+
+        foreach (var item in cart.Items)
+            item.Product.QuantityInStock -= item.Quantity;
+
+        var subtotal = items.Sum(x => x.Price * x.Quantity);
+        var discount =
+            cart.Coupon == null
+                ? 0
+                : await discountService.CalculateDiscountFromAmount(cart.Coupon, subtotal);
+
+        if (order == null)
+        {
+            order = new Order
+            {
+                BuyerEmail = buyerEmail,
+                ShippingAddress = orderDto.ShippingAddress,
+                PaymentSummary = orderDto.PaymentSummary,
+                PaymentIntentId = cart.PaymentIntentId,
+            };
+            context.Orders.Add(order);
+        }
+        else
+        {
+            context.RemoveRange(order.OrderItems);
+            order.ShippingAddress = orderDto.ShippingAddress;
+            order.PaymentSummary = orderDto.PaymentSummary;
+            order.OrderStatus = OrderStatus.Pending;
+            // Restarts the time allowed for payment
+            order.OrderDate = DateTime.UtcNow;
+        }
+
+        order.OrderItems = items;
+        order.Subtotal = subtotal;
+        order.DeliveryFee = CalculateDeliveryFee(subtotal);
+        order.Discount = discount;
+
+        await context.SaveChangesAsync();
+
+        return new(order, null);
+    }
+
+    private Task<Order?> GetOrder(string paymentIntentId) =>
+        context
+            .Orders.Include(x => x.OrderItems)
+            .FirstOrDefaultAsync(x => x.PaymentIntentId == paymentIntentId);
+
+    private async Task ReleaseStock(Order order)
+    {
+        foreach (var item in order.OrderItems)
+        {
+            // The product may have been deleted since the order was placed
+            var product = await context.Products.FindAsync(item.ItemOrdered.ProductId);
+
+            if (product != null)
+                product.QuantityInStock += item.Quantity;
+        }
+    }
+
+    private async Task TakeStockForPaidOrder(Order order)
+    {
+        foreach (var item in order.OrderItems)
+        {
+            var product = await context.Products.FindAsync(item.ItemOrdered.ProductId);
+
+            if (product == null)
+                continue;
+
+            // Payment is already taken, so record the sale even if it oversells
+            product.QuantityInStock -= item.Quantity;
+
+            if (product.QuantityInStock < 0)
+                logger.LogWarning(
+                    "Product {ProductId} is oversold by order {OrderId}",
+                    product.Id,
+                    order.Id
+                );
+        }
+    }
+
+    private static long CalculateDeliveryFee(long subtotal) => subtotal > 10000 ? 0 : 500;
+
+    private static OrderItem CreateOrderItem(CartItem item) =>
+        new()
+        {
+            ItemOrdered = new ProductItemOrdered
+            {
+                ProductId = item.ProductId,
+                PictureUrl = item.Product.PictureUrl,
+                Name = item.Product.Name,
+            },
+            Price = item.Product.Price,
+            Quantity = item.Quantity,
+        };
+}

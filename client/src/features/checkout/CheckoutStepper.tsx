@@ -96,7 +96,7 @@ export default function CheckoutStepper() {
         throw new Error("Unable to process payment");
 
       const orderModel = await createOrderModel();
-      const orderResult = await createOrder(orderModel);
+      const order = await createOrder(orderModel).unwrap();
 
       const paymentResult = await stripe?.confirmPayment({
         clientSecret: cart.clientSecret,
@@ -106,7 +106,7 @@ export default function CheckoutStepper() {
         },
       });
       if (paymentResult?.paymentIntent?.status === "succeeded") {
-        navigate("/checkout/success", { state: orderResult });
+        navigate("/checkout/success", { state: order });
         clearCart();
       } else if (paymentResult?.error) {
         throw new Error(paymentResult.error.message);
@@ -114,9 +114,8 @@ export default function CheckoutStepper() {
         throw new Error("Something went wrong");
       }
     } catch (error) {
-      if (error instanceof Error) {
-        toast.error(error.message);
-      }
+      const message = (error as { message?: string } | undefined)?.message;
+      if (message) toast.error(message);
       setActiveStep((step) => step - 1);
     } finally {
       setSubmitting(false);

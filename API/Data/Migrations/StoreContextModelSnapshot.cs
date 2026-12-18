@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261210150423_AddCoupons";
+    public override string LastMigrationId => "20261218005552_AddProductRowVersion";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -209,6 +209,12 @@ partial class StoreContextModelSnapshot : ModelSnapshot
 
                 b.Property<int>("QuantityInStock")
                     .HasColumnType("int");
+
+                b.Property<byte[]>("RowVersion")
+                    .IsConcurrencyToken()
+                    .IsRequired()
+                    .ValueGeneratedOnAddOrUpdate()
+                    .HasColumnType("rowversion");
 
                 b.Property<string>("Type")
                     .IsRequired()

@@ -16,7 +16,7 @@ import type { IOrder } from "../../app/models/order";
 
 export default function CheckoutSuccess() {
   const { state } = useLocation();
-  const order = state.data as IOrder;
+  const order = state as IOrder | null;
 
   if (!order) return <Typography>Problem accessing the order</Typography>;
 
