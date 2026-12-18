@@ -1,6 +1,5 @@
 using System;
 using API.Entities;
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
 namespace API.Data;
@@ -14,29 +13,20 @@ public class DbInitializer
         var context = scope.ServiceProvider.GetRequiredService<StoreContext>()
             ?? throw new InvalidOperationException("Failed to retrieve store context");
 
-        var userManager = scope.ServiceProvider.GetRequiredService<UserManager<User>>()
-            ?? throw new InvalidOperationException("Failed to retrieve user manager");
+        await context.Database.MigrateAsync();
 
-        await SeedData(context, userManager);
+        var accounts = scope.ServiceProvider.GetRequiredService<DemoAccounts>();
+
+        if (app.Environment.IsDevelopment())
+            await accounts.CreateForDevelopment();
+        else
+            await accounts.SecureForProduction(app.Configuration["AdminAccount:Password"]);
+
+        SeedProducts(context);
     }
 
-    private static async Task SeedData(StoreContext context, UserManager<User> userManager)
+    private static void SeedProducts(StoreContext context)
     {
-        context.Database.Migrate();
-
-        if (!userManager.Users.Any())
-        {
-            var user = new User { UserName = "bob@test.com", Email = "bob@test.com" };
-
-            await userManager.CreateAsync(user, "Pa$$w0rd");
-            await userManager.AddToRoleAsync(user, "Member");
-
-            var admin = new User { UserName = "admin@test.com", Email = "admin@test.com" };
-
-            await userManager.CreateAsync(admin, "Pa$$w0rd");
-            await userManager.AddToRolesAsync(admin, ["Member", "Admin"]);
-        }
-
         if (context.Products.Any())
             return;
 

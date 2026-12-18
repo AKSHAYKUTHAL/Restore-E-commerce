@@ -6,7 +6,7 @@ export default function ServerError() {
 
   return (
     <Paper>
-      {state.error ? (
+      {state?.error ? (
         <>
           <Typography
             gutterBottom

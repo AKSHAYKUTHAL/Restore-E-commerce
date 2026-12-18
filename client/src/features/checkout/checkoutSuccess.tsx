@@ -5,9 +5,12 @@ import type { IOrder } from "../../app/models/order";
 import OrderLine from "../../app/shared/components/OrderLine";
 import OrderTotals from "../../app/shared/components/OrderTotals";
 import { formatAddressString, formatPaymentString } from "../../lib/util";
+import { useUserInfoQuery } from "../account/accountApi";
 
 export default function CheckoutSuccess() {
-  const order = useLocation().state as IOrder | null;
+  const { data: user } = useUserInfoQuery();
+  const placed = useLocation().state as IOrder | null;
+  const order = placed?.buyerEmail === user?.email ? placed : null;
 
   if (!order)
     return (
