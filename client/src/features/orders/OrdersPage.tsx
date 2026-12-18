@@ -8,18 +8,28 @@ import {
   TableRow,
   Typography,
 } from "@mui/material";
+import LoadError from "../../app/shared/components/LoadError";
 import { useFetchOrdersQuery } from "./orderApi";
 import { useNavigate } from "react-router-dom";
 import { format } from "date-fns";
 import { currencyFormat } from "../../lib/util";
 
 export default function OrdersPage() {
-  const { data: orders, isLoading } = useFetchOrdersQuery();
+  const { data: orders, isLoading, refetch } = useFetchOrdersQuery();
   const navigate = useNavigate();
 
   if (isLoading) return <Typography variant="h5">Loading orders...</Typography>;
 
-  if (!orders) return <Typography variant="h5">No orders available</Typography>;
+  if (!orders)
+    return (
+      <LoadError
+        message="Your orders didn't load"
+        onRetry={refetch}
+      />
+    );
+
+  if (orders.length === 0)
+    return <Typography variant="h5">No orders yet</Typography>;
 
   return (
     <Container maxWidth="md">

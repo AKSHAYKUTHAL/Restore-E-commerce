@@ -1,5 +1,6 @@
 import { LockOutlined } from "@mui/icons-material";
 import {
+  Alert,
   Box,
   Button,
   Container,
@@ -7,16 +8,17 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { loginSchema, type LoginSchema } from "../../lib/schemas/loginSchema";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useLazyUserInfoQuery, useLoginMutation } from "./accountApi";
+import { useLoginMutation, useUserInfoQuery } from "./accountApi";
 
 export default function LoginForm() {
   const [login, { isLoading }] = useLoginMutation();
-  const [fetchUserInfo] = useLazyUserInfoQuery();
-  const location = useLocation();
+  // Signing in reloads the user, and GuestOnly then takes them onwards
+  const { isFetching } = useUserInfoQuery();
+  const { state } = useLocation();
 
   const {
     register,
@@ -27,13 +29,9 @@ export default function LoginForm() {
     resolver: zodResolver(loginSchema),
   });
 
-  const navigate = useNavigate();
-
   const onSubmit = async (data: LoginSchema) => {
     try {
       await login(data).unwrap();
-      await fetchUserInfo();
-      navigate(location.state?.from || "/catalog");
     } catch (error) {
       console.log(error);
     }
@@ -53,6 +51,16 @@ export default function LoginForm() {
       >
         <LockOutlined sx={{ mt: 3, color: "secondary.main", fontSize: 40 }} />
         <Typography variant="h5">Sign In</Typography>
+        {state?.from && (
+          <Alert
+            severity="info"
+            sx={{ mt: 3, width: "100%" }}
+          >
+            {state.signedOut
+              ? "You've been signed out. Sign in to continue."
+              : "Sign in to continue."}
+          </Alert>
+        )}
         <Box
           component="form"
           onSubmit={handleSubmit(onSubmit)}
@@ -79,7 +87,7 @@ export default function LoginForm() {
             helperText={errors.password?.message}
           />
           <Button
-            disabled={isLoading}
+            disabled={isLoading || isFetching}
             variant="contained"
             type="submit"
           >

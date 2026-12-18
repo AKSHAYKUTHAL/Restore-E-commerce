@@ -6,7 +6,7 @@ import {
 } from "../../features/cart/cartApi";
 
 export const useCart = () => {
-  const { data: cart } = useFetchCartQuery();
+  const { data: cart, isLoading, isError, refetch } = useFetchCartQuery();
   const [clearCart] = useClearCartMutation();
 
   const subtotal =
@@ -38,6 +38,9 @@ export const useCart = () => {
 
   return {
     cart,
+    isLoading,
+    isError,
+    refetch,
     subtotal,
     deliveryFee,
     discount,

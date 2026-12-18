@@ -14,6 +14,7 @@ import {
   Drawer,
   IconButton,
   LinearProgress,
+  Skeleton,
   Stack,
   Toolbar,
   useScrollTrigger,
@@ -34,7 +35,7 @@ const shopLinks = [
 ];
 
 export default function Navbar() {
-  const { data: user } = useUserInfoQuery();
+  const { data: user, isLoading: checkingUser } = useUserInfoQuery();
   const { data: cart } = useFetchCartQuery();
   const { pendingRequests, darkMode } = useAppSelector((state) => state.ui);
   const dispatch = useAppDispatch();
@@ -117,7 +118,15 @@ export default function Navbar() {
           {darkMode ? <LightModeOutlined /> : <DarkModeOutlined />}
         </IconButton>
 
-        {user ? (
+        {/* Until we know, show neither: "Sign in" would be wrong for most */}
+        {checkingUser ? (
+          <Skeleton
+            variant="circular"
+            width={24}
+            height={24}
+            sx={{ m: 1 }}
+          />
+        ) : user ? (
           <UserMenu user={user} />
         ) : (
           <Button

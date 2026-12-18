@@ -20,7 +20,6 @@ export default function CheckoutProblem({
           <Button
             component={Link}
             to={link.to}
-            state={link.state}
             color="inherit"
             size="small"
           >
