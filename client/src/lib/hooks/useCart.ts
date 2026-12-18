@@ -23,7 +23,9 @@ export const useCart = () => {
     if (cart.coupon.amountOff) {
       discount = cart.coupon.amountOff;
     } else if (cart.coupon.percentOff) {
-      discount = Math.round(subtotal * (cart.coupon.percentOff / 100));
+      // Whole numbers only, so rounding always matches the API to the cent
+      const hundredths = Math.round(cart.coupon.percentOff * 100);
+      discount = Math.round((subtotal * hundredths) / 10000);
     }
   }
 

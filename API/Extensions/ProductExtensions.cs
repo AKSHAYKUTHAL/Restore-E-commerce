@@ -4,6 +4,11 @@ namespace API.Extensions;
 
 public static class ProductExtensions
 {
+    public static IQueryable<Product> NotDeleted(this IQueryable<Product> query)
+    {
+        return query.Where(x => !x.IsDeleted);
+    }
+
     public static IQueryable<Product> Sort(this IQueryable<Product> query, string? orderBy)
     {
         query = orderBy switch

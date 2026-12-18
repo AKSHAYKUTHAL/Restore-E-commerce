@@ -13,7 +13,9 @@ export default function CartItem({ item }: Props) {
   const [removeCartItem, { isLoading: isRemoving }] =
     useRemoveCartItemMutation();
   const [addCartItem, { isLoading: isAdding }] = useAddCartItemMutation();
-  const limitMessage = getLimitMessage(item.quantityInStock, item.quantity);
+  const limitMessage = item.isDeleted
+    ? "This is no longer available. Please remove it from your cart."
+    : getLimitMessage(item.quantityInStock, item.quantity);
 
   return (
     <Box

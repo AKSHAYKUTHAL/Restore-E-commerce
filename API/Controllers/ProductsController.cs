@@ -26,7 +26,8 @@ namespace API.Controllers
         )
         {
             var query = context
-                .Products.Sort(productParams.OrderBy)
+                .Products.NotDeleted()
+                .Sort(productParams.OrderBy)
                 .Search(productParams.SearchTerm)
                 .Filter(productParams.Brands, productParams.Types)
                 .AsQueryable();
@@ -46,7 +47,7 @@ namespace API.Controllers
         {
             var product = await context.Products.FindAsync(id);
 
-            if (product == null)
+            if (product == null || product.IsDeleted)
                 return NotFound();
 
             return product;
@@ -55,8 +56,9 @@ namespace API.Controllers
         [HttpGet("filters")]
         public async Task<ActionResult> GetFilters()
         {
-            var brands = await context.Products.Select(x => x.Brand).Distinct().ToListAsync();
-            var types = await context.Products.Select(x => x.Type).Distinct().ToListAsync();
+            var products = context.Products.NotDeleted();
+            var brands = await products.Select(x => x.Brand).Distinct().ToListAsync();
+            var types = await products.Select(x => x.Type).Distinct().ToListAsync();
 
             return Ok(new { brands, types });
         }
@@ -99,9 +101,23 @@ namespace API.Controllers
             if (product == null)
                 return NotFound();
 
+            if (product.IsDeleted)
+                return BadRequest($"{product.Name} was deleted while you were editing it");
+
+            var currentStock = product.QuantityInStock;
+
             mapper.Map(updateProductDto, product);
 
+            // Apply the admin's change to the current stock, so items that sold while the
+            // form was open aren't put back
+            if (updateProductDto.LoadedQuantity is { } loaded)
+                product.QuantityInStock = Math.Max(
+                    currentStock + updateProductDto.QuantityInStock - loaded,
+                    0
+                );
+
             var oldImageId = product.PublicId;
+            var oldPictureUrl = product.PictureUrl;
 
             if (updateProductDto.File != null)
             {
@@ -114,11 +130,9 @@ namespace API.Controllers
                 product.PublicId = imageResult.PublicId;
             }
 
-            bool result;
-
             try
             {
-                result = await context.SaveChangesAsync() > 0;
+                await context.SaveChangesAsync();
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -129,16 +143,16 @@ namespace API.Controllers
                 return BadRequest("This product was just changed elsewhere. Please try again");
             }
 
-            if (result)
-            {
-                // Only delete the old image once the product no longer points to it
-                if (product.PublicId != oldImageId)
-                    await DeleteImage(oldImageId);
+            // Only delete the old image once nothing points to it, including past orders
+            if (
+                product.PublicId != oldImageId
+                && !await context.Orders.AnyAsync(order =>
+                    order.OrderItems.Any(x => x.ItemOrdered.PictureUrl == oldPictureUrl)
+                )
+            )
+                await DeleteImage(oldImageId);
 
-                return NoContent();
-            }
-
-            return BadRequest("Problem updating product");
+            return Ok(new { product.QuantityInStock });
         }
 
         [Authorize(Roles = "Admin")]
@@ -147,10 +161,10 @@ namespace API.Controllers
         {
             var product = await context.Products.FindAsync(id);
 
-            if (product == null)
+            if (product == null || product.IsDeleted)
                 return NotFound();
 
-            context.Products.Remove(product);
+            product.IsDeleted = true;
 
             bool result;
 
@@ -163,12 +177,9 @@ namespace API.Controllers
                 return BadRequest("This product was just changed elsewhere. Please try again");
             }
 
+            // The image stays too, because past orders show it
             if (result)
-            {
-                await DeleteImage(product.PublicId);
-
                 return Ok();
-            }
 
             return BadRequest("Problem deleting the product");
         }

@@ -23,7 +23,7 @@ public class CartController(
         if (cart == null)
             return NoContent();
 
-        return cart.ToDto();
+        return await cart.ToDto(context);
     }
 
     [HttpPost]
@@ -34,16 +34,22 @@ public class CartController(
         if (product == null)
             return BadRequest("Problem adding item to the cart");
 
+        if (product.IsDeleted)
+            return BadRequest($"{product.Name} is no longer available");
+
         var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
 
         var inCart = cart?.Items.FirstOrDefault(x => x.ProductId == productId)?.Quantity ?? 0;
 
-        if (quantity > product.QuantityInStock - inCart)
+        var held = await context.GetHeldStock(cart);
+        var available = product.QuantityInStock + held.GetValueOrDefault(productId);
+
+        if (quantity > available - inCart)
         {
             return BadRequest(
-                product.QuantityInStock <= 0
+                available <= 0
                     ? $"{product.Name} is out of stock"
-                    : $"We only have {product.QuantityInStock} of {product.Name}"
+                    : $"We only have {available} of {product.Name}"
             );
         }
 
@@ -54,7 +60,7 @@ public class CartController(
         var result = await context.SaveChangesAsync() > 0;
 
         if (result)
-            return CreatedAtAction(nameof(GetCart), cart.ToDto());
+            return CreatedAtAction(nameof(GetCart), await cart.ToDto(context));
 
         return BadRequest("Problem updating cart");
     }
@@ -94,7 +100,7 @@ public class CartController(
 
         // Same coupon already on the cart: nothing to change
         if (cart.Coupon?.CouponId == coupon.CouponId)
-            return cart.ToDto();
+            return await cart.ToDto(context);
 
         cart.Coupon = coupon;
 
@@ -103,7 +109,7 @@ public class CartController(
         var result = await context.SaveChangesAsync() > 0;
 
         if (result)
-            return cart.ToDto();
+            return await cart.ToDto(context);
 
         return BadRequest("Problem applying the promo code");
     }
@@ -118,7 +124,7 @@ public class CartController(
 
         cart.Coupon = null;
 
-        await paymentsService.CreateOrUpdatePaymentIntent(cart, removeDiscount: true);
+        await paymentsService.CreateOrUpdatePaymentIntent(cart);
 
         var result = await context.SaveChangesAsync() > 0;
 

@@ -10,11 +10,16 @@ import { Elements } from "@stripe/react-stripe-js";
 import { loadStripe, type StripeElementsOptions } from "@stripe/stripe-js";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
-import { getErrorMessage } from "../../lib/getErrorMessage";
+import {
+  alreadyPaid,
+  toProblem,
+  voucherRemoved,
+} from "../../lib/checkoutProblem";
 import { useFetchAddressQuery } from "../account/accountApi";
 import { useFetchCartQuery } from "../cart/cartApi";
 import { useCreatePaymentIntentMutation } from "./CheckoutApi";
 import CheckoutForm from "./CheckoutForm";
+import CheckoutProblem from "./CheckoutProblem";
 import CheckoutSummary from "./CheckoutSummary";
 
 const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PK);
@@ -98,21 +103,14 @@ export default function CheckoutPage() {
   const renderForm = () => {
     if (error)
       return (
-        <Alert
-          severity="error"
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => createPaymentIntent()}
-            >
-              Try again
-            </Button>
-          }
-        >
-          {getErrorMessage(error, "Checkout didn't load")}
-        </Alert>
+        <CheckoutProblem
+          problem={toProblem(error, "Checkout didn't load")}
+          onRetry={() => createPaymentIntent()}
+        />
       );
+
+    if (checkout?.paidOrderId)
+      return <CheckoutProblem problem={alreadyPaid(checkout.paidOrderId)} />;
 
     if (!options || addressLoading)
       return (
@@ -124,12 +122,22 @@ export default function CheckoutPage() {
       );
 
     return (
-      <Elements
-        stripe={stripePromise}
-        options={options}
-      >
-        <CheckoutForm savedAddress={savedAddress} />
-      </Elements>
+      <>
+        {checkout?.removedVoucher && (
+          <Alert
+            severity="warning"
+            sx={{ mb: 2.5 }}
+          >
+            {voucherRemoved(checkout.removedVoucher)}
+          </Alert>
+        )}
+        <Elements
+          stripe={stripePromise}
+          options={options}
+        >
+          <CheckoutForm savedAddress={savedAddress} />
+        </Elements>
+      </>
     );
   };
 

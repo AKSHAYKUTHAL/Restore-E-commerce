@@ -20,7 +20,8 @@ export const checkoutApi = createApi({
           const { data } = await queryFulfilled;
           dispatch(
             cartApi.util.updateQueryData("fetchCart", undefined, (draft) => {
-              draft.clientSecret = data.clientSecret;
+              // Prices and stock too, which may have changed since the cart loaded
+              Object.assign(draft, data);
             }),
           );
         } catch (error) {

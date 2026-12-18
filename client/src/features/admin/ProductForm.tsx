@@ -15,6 +15,7 @@ import {
   type CreateProductOutput,
 } from "../../lib/schemas/createProductScheme";
 import { useEffect } from "react";
+import { toast } from "react-toastify";
 
 type Props = {
   setEditMode: (value: boolean) => void;
@@ -74,9 +75,19 @@ export default function ProductForm({
     try {
       const formData = createFormData(data);
       if (watchFile) formData.append("file", watchFile);
-      if (product)
-        await updateProduct({ id: product.id, data: formData }).unwrap();
-      else await createProduct(formData).unwrap();
+      if (product) {
+        // Lets the API apply the change to the current stock, not to this older number
+        formData.append("loadedQuantity", product.quantityInStock.toString());
+        const { quantityInStock } = await updateProduct({
+          id: product.id,
+          data: formData,
+        }).unwrap();
+
+        if (quantityInStock !== data.quantityInStock)
+          toast.info(
+            `Saved. Stock is now ${quantityInStock}, because it changed while you were editing.`,
+          );
+      } else await createProduct(formData).unwrap();
       setEditMode(false);
       setSelectedProduct(null);
       refetch();

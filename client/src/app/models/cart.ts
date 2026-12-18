@@ -6,6 +6,9 @@ export interface ICart {
   clientSecret?: string;
   paymentId?: string;
   coupon?: ICoupon | null;
+  // Only in the answer when checkout starts or refreshes
+  removedVoucher?: string | null;
+  paidOrderId?: number | null;
 }
 
 export class Item {
@@ -28,6 +31,7 @@ export class Item {
   type: string;
   quantity: number;
   quantityInStock: number;
+  isDeleted?: boolean;
 }
 
 export interface ICoupon {
