@@ -1,11 +1,9 @@
-import { Box, Button, Grid2, Paper, Typography } from "@mui/material";
-import { format } from "date-fns";
+import { Box, Button, Grid2, Typography } from "@mui/material";
 import { Link, useLocation } from "react-router-dom";
 import type { IOrder } from "../../app/models/order";
-import OrderLine from "../../app/shared/components/OrderLine";
-import OrderTotals from "../../app/shared/components/OrderTotals";
-import { formatAddressString, formatPaymentString } from "../../lib/util";
 import { useUserInfoQuery } from "../account/accountApi";
+import OrderFacts from "../orders/OrderFacts";
+import OrderItems from "../orders/OrderItems";
 
 export default function CheckoutSuccess() {
   const { data: user } = useUserInfoQuery();
@@ -32,16 +30,6 @@ export default function CheckoutSuccess() {
         </Button>
       </>
     );
-
-  const details = [
-    { label: "Order", value: `#${order.id}` },
-    { label: "Placed", value: format(order.orderDate, "d MMM yyyy") },
-    { label: "Paid with", value: formatPaymentString(order.paymentSummary) },
-    {
-      label: "Deliver to",
-      value: formatAddressString(order.shippingAddress),
-    },
-  ];
 
   return (
     <Grid2
@@ -81,27 +69,8 @@ export default function CheckoutSuccess() {
           Thanks, {order.shippingAddress.name}. Your payment went through.
         </Typography>
 
-        <Box
-          component="dl"
-          sx={{
-            display: "grid",
-            gridTemplateColumns: "auto 1fr",
-            gap: "10px 28px",
-            my: 4,
-            "& dt": { color: "text.secondary" },
-            "& dd": { m: 0, fontWeight: 600 },
-          }}
-        >
-          {details.map(({ label, value }) => (
-            <Box
-              key={label}
-              sx={{ display: "contents" }}
-            >
-              <dt>{label}</dt>
-              <dd>{value}</dd>
-            </Box>
-          ))}
-        </Box>
+        {/* Stripe confirmed it here, before the order itself is updated */}
+        <OrderFacts order={{ ...order, orderStatus: "PaymentReceived" }} />
 
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
           <Button
@@ -131,34 +100,7 @@ export default function CheckoutSuccess() {
       </Grid2>
 
       <Grid2 size={{ xs: 12, md: 6 }}>
-        <Paper
-          elevation={0}
-          sx={{ p: 3, borderRadius: 3 }}
-        >
-          <Typography
-            variant="h5"
-            component="h2"
-          >
-            What you ordered
-          </Typography>
-          <Box
-            component="ul"
-            sx={{ listStyle: "none", p: 0, my: 2 }}
-          >
-            {order.orderItems.map((item) => (
-              <OrderLine
-                key={item.productId}
-                item={item}
-              />
-            ))}
-          </Box>
-          <OrderTotals
-            subtotal={order.subtotal}
-            discount={order.discount}
-            deliveryFee={order.deliveryFee}
-            total={order.total}
-          />
-        </Paper>
+        <OrderItems order={order} />
       </Grid2>
     </Grid2>
   );

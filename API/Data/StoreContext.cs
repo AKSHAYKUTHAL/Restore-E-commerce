@@ -17,6 +17,13 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
     {
         base.OnModelCreating(builder);
 
+        // SQL Server doesn't store the time zone. Without it, browsers read the time as
+        // local and can show the wrong day
+        builder
+            .Entity<Order>()
+            .Property(x => x.OrderDate)
+            .HasConversion(x => x, x => DateTime.SpecifyKind(x, DateTimeKind.Utc));
+
         builder
             .Entity<IdentityRole>()
             .HasData(
