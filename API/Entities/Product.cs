@@ -1,3 +1,6 @@
+using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
 namespace API.Entities;
 
 public class Product
@@ -11,4 +14,9 @@ public class Product
     public required string Brand { get; set; }
     public int QuantityInStock { get; set; }
     public string? PublicId { get; set; }
+
+    // Changed by SQL Server on every update, so conflicting stock changes are detected
+    [Timestamp]
+    [JsonIgnore]
+    public byte[] RowVersion { get; set; } = null!;
 }
