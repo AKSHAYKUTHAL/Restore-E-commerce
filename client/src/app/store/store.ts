@@ -4,7 +4,6 @@ import { useDispatch, useSelector } from "react-redux";
 import { catalogApi } from "../../features/catalog/catalogApi";
 import { uiSlice } from "../layout/uiSlice";
 import { stockSyncMiddleware } from "./stockSync";
-import { errorApi } from "../../features/about/errorApi";
 import { cartApi } from "../../features/cart/cartApi";
 import { catalogSlice } from "../../features/catalog/catalogSlice";
 import { accountApi } from "../../features/account/accountApi";
@@ -15,7 +14,6 @@ import { adminApi } from "../../features/admin/adminApi";
 export const store = configureStore({
   reducer: {
     [catalogApi.reducerPath]: catalogApi.reducer,
-    [errorApi.reducerPath]: errorApi.reducer,
     [cartApi.reducerPath]: cartApi.reducer,
     [accountApi.reducerPath]: accountApi.reducer,
     [checkoutApi.reducerPath]: checkoutApi.reducer,
@@ -28,7 +26,6 @@ export const store = configureStore({
   middleware: (getDefaultMiddleware) =>
     getDefaultMiddleware().concat(
       catalogApi.middleware,
-      errorApi.middleware,
       cartApi.middleware,
       accountApi.middleware,
       checkoutApi.middleware,

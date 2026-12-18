@@ -4,6 +4,7 @@ import type { Address, User } from "../../app/models/user";
 import type { LoginSchema } from "../../lib/schemas/loginSchema";
 import { router } from "../../app/routes/Routes";
 import { toast } from "react-toastify";
+import { orderApi } from "../orders/orderApi";
 
 export const accountApi = createApi({
   reducerPath: "accountApi",
@@ -22,6 +23,7 @@ export const accountApi = createApi({
         try {
           await queryFulfilled;
           dispatch(accountApi.util.invalidateTags(["UserInfo"]));
+          dispatch(orderApi.util.resetApiState());
         } catch (error) {
           console.log(error);
         }
@@ -55,16 +57,18 @@ export const accountApi = createApi({
         url: "account/logout",
         method: "POST",
       }),
-      async onQueryStarted(_, { dispatch, queryFulfilled }) {
+      async onQueryStarted(_, { queryFulfilled }) {
         await queryFulfilled;
-        dispatch(accountApi.util.invalidateTags(["UserInfo"]));
-        router.navigate("/");
+        // A full page load, so nothing personal stays in memory for the next person
+        window.location.assign("/");
       },
     }),
     fetchAddress: builder.query<Address, void>({
       query: () => ({
         url: "account/address",
       }),
+      // Belongs to the signed-in user, so it is dropped when that changes
+      providesTags: ["UserInfo"],
     }),
     updateUserAddress: builder.mutation<Address, Address>({
       query: (address) => ({

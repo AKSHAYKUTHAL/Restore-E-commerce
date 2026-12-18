@@ -29,6 +29,7 @@ builder.Services.AddScoped<PaymentsService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<DiscountService>();
 builder.Services.AddScoped<OrdersService>();
+builder.Services.AddScoped<DemoAccounts>();
 builder.Services.AddHostedService<AbandonedOrdersService>();
 builder
     .Services.AddIdentityApiEndpoints<User>(opt =>

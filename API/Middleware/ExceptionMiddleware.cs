@@ -16,7 +16,6 @@ public class ExceptionMiddleware(IHostEnvironment env, ILogger<ExceptionMiddlewa
         }
         catch (Exception ex)
         {
-
             await HandleException(context, ex);
         }
     }
@@ -31,14 +30,16 @@ public class ExceptionMiddleware(IHostEnvironment env, ILogger<ExceptionMiddlewa
         {
             Status = 500,
             Detail = env.IsDevelopment() ? ex.StackTrace?.ToString() : null,
-            Title = ex.Message
+            Title = env.IsDevelopment() ? ex.Message : "Something went wrong. Please try again.",
         };
 
-        var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+        var options = new JsonSerializerOptions
+        {
+            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        };
 
         var json = JsonSerializer.Serialize(response, options);
 
         await context.Response.WriteAsync(json);
-
     }
 }

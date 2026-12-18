@@ -487,3 +487,7 @@ $RECYCLE.BIN/
 *.swp
 API/appsettings.json
 
+# Local databases hold accounts and orders
+*.db
+*.db-shm
+*.db-wal
