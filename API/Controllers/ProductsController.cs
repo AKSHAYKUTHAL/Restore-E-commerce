@@ -11,8 +11,12 @@ using Microsoft.EntityFrameworkCore;
 
 namespace API.Controllers
 {
-    public class ProductsController(StoreContext context, IMapper mapper, ImageService imageService)
-        : BaseApiController
+    public class ProductsController(
+        StoreContext context,
+        IMapper mapper,
+        ImageService imageService,
+        ILogger<ProductsController> logger
+    ) : BaseApiController
     {
         private readonly StoreContext context = context;
 
@@ -97,6 +101,8 @@ namespace API.Controllers
 
             mapper.Map(updateProductDto, product);
 
+            var oldImageId = product.PublicId;
+
             if (updateProductDto.File != null)
             {
                 var imageResult = await imageService.AddImageAsync(updateProductDto.File);
@@ -104,17 +110,33 @@ namespace API.Controllers
                 if (imageResult.Error != null)
                     return BadRequest(imageResult.Error.Message);
 
-                if (!string.IsNullOrEmpty(product.PublicId))
-                    await imageService.DeleteImageAsync(product.PublicId);
-
                 product.PictureUrl = imageResult.SecureUrl.AbsoluteUri;
                 product.PublicId = imageResult.PublicId;
             }
 
-            var result = await context.SaveChangesAsync() > 0;
+            bool result;
+
+            try
+            {
+                result = await context.SaveChangesAsync() > 0;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // The product still uses its old image, so discard the new upload
+                if (product.PublicId != oldImageId)
+                    await DeleteImage(product.PublicId);
+
+                return BadRequest("This product was just changed elsewhere. Please try again");
+            }
 
             if (result)
+            {
+                // Only delete the old image once the product no longer points to it
+                if (product.PublicId != oldImageId)
+                    await DeleteImage(oldImageId);
+
                 return NoContent();
+            }
 
             return BadRequest("Problem updating product");
         }
@@ -128,17 +150,50 @@ namespace API.Controllers
             if (product == null)
                 return NotFound();
 
-            if (!string.IsNullOrEmpty(product.PublicId))
-                await imageService.DeleteImageAsync(product.PublicId);
-
             context.Products.Remove(product);
 
-            var result = await context.SaveChangesAsync() > 0;
+            bool result;
+
+            try
+            {
+                result = await context.SaveChangesAsync() > 0;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return BadRequest("This product was just changed elsewhere. Please try again");
+            }
 
             if (result)
-                return Ok();
+            {
+                await DeleteImage(product.PublicId);
 
-            return BadRequest("Problem deleting the prroduct");
+                return Ok();
+            }
+
+            return BadRequest("Problem deleting the product");
+        }
+
+        // A leftover image is harmless, so a failed cleanup is logged and not reported as an error
+        private async Task DeleteImage(string? publicId)
+        {
+            if (string.IsNullOrEmpty(publicId))
+                return;
+
+            try
+            {
+                var result = await imageService.DeleteImageAsync(publicId);
+
+                if (result.Error != null)
+                    logger.LogWarning(
+                        "Failed to delete image {PublicId}: {Error}",
+                        publicId,
+                        result.Error.Message
+                    );
+            }
+            catch (Exception ex)
+            {
+                logger.LogWarning(ex, "Failed to delete image {PublicId}", publicId);
+            }
         }
     }
 }

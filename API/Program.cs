@@ -25,6 +25,8 @@ builder.Services.AddTransient<ExceptionMiddleware>();
 builder.Services.AddScoped<PaymentsService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<DiscountService>();
+builder.Services.AddScoped<OrdersService>();
+builder.Services.AddHostedService<AbandonedOrdersService>();
 builder
     .Services.AddIdentityApiEndpoints<User>(opt =>
     {
