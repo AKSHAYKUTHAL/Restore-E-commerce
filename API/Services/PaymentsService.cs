@@ -3,51 +3,51 @@ using Stripe;
 
 namespace API.Services;
 
-public class PaymentsService(IConfiguration config, DiscountService discountService)
+public class PaymentsService(IStripeClient stripe)
 {
-    public async Task<PaymentIntent> CreateOrUpdatePaymentIntent(
-        Cart cart,
-        bool removeDiscount = false
-    )
+    private readonly PaymentIntentService intents = new(stripe);
+
+    /// <summary>
+    /// Sets the amount to pay for a cart. If the cart was already paid, the paid payment is
+    /// returned unchanged, so check its status.
+    /// </summary>
+    public async Task<PaymentIntent> CreateOrUpdatePaymentIntent(Cart cart)
     {
-        StripeConfiguration.ApiKey = config["StripeSettings:SecretKey"];
-
-        var service = new PaymentIntentService();
-
-        var intent = new PaymentIntent();
-
         var subtotal = cart.Items.Sum(x => x.Quantity * x.Product.Price);
         var deliveryFee = subtotal > 10000 ? 0 : 500;
+        var total = subtotal - DiscountService.CalculateDiscount(cart.Coupon, subtotal) + deliveryFee;
 
-        long discount = 0;
-
-        if (cart.Coupon != null)
+        if (!string.IsNullOrEmpty(cart.PaymentIntentId))
         {
-            discount = await discountService.CalculateDiscountFromAmount(
-                cart.Coupon,
-                subtotal,
-                removeDiscount
-            );
+            try
+            {
+                return await intents.UpdateAsync(
+                    cart.PaymentIntentId,
+                    new PaymentIntentUpdateOptions { Amount = total }
+                );
+            }
+            catch (StripeException ex)
+                when (ex.StripeError?.Code == "payment_intent_unexpected_state")
+            {
+                var current = await intents.GetAsync(cart.PaymentIntentId);
+
+                if (current.Status != "canceled")
+                    return current;
+
+                // A canceled payment can't be used again, so start a new one
+                cart.PaymentIntentId = null;
+                cart.ClientSecret = null;
+            }
         }
 
-        var total = subtotal - discount + deliveryFee;
-
-        if (string.IsNullOrEmpty(cart.PaymentIntentId))
-        {
-            var options = new PaymentIntentCreateOptions
+        return await intents.CreateAsync(
+            new PaymentIntentCreateOptions
             {
                 Amount = total,
                 Currency = "usd",
                 AllowedPaymentMethodTypes = ["card"],
-            };
-            intent = await service.CreateAsync(options);
-        }
-        else
-        {
-            var options = new PaymentIntentUpdateOptions { Amount = total };
-            intent = await service.UpdateAsync(cart.PaymentIntentId, options);
-        }
-        return intent;
+            }
+        );
     }
 
     /// <summary>
@@ -56,14 +56,11 @@ public class PaymentsService(IConfiguration config, DiscountService discountServ
     /// </summary>
     public async Task<PaymentIntent> CancelUnlessPaid(string paymentIntentId)
     {
-        StripeConfiguration.ApiKey = config["StripeSettings:SecretKey"];
-
-        var service = new PaymentIntentService();
-        var intent = await service.GetAsync(paymentIntentId);
+        var intent = await intents.GetAsync(paymentIntentId);
 
         if (intent.Status is "succeeded" or "processing" or "canceled")
             return intent;
 
-        return await service.CancelAsync(paymentIntentId);
+        return await intents.CancelAsync(paymentIntentId);
     }
 }

@@ -15,7 +15,6 @@ public record PlaceOrderResult(Order? Order, string? Error);
 /// </summary>
 public class OrdersService(
     StoreContext context,
-    DiscountService discountService,
     ILogger<OrdersService> logger
 )
 {
@@ -123,12 +122,8 @@ public class OrdersService(
             await ReleaseStock(order);
 
         var shortages = cart
-            .Items.Where(x => x.Product.QuantityInStock < x.Quantity)
-            .Select(x =>
-                x.Product.QuantityInStock <= 0
-                    ? $"{x.Product.Name} is out of stock."
-                    : $"We only have {x.Product.QuantityInStock} of {x.Product.Name}."
-            )
+            .Items.Where(x => x.Product.IsDeleted || x.Product.QuantityInStock < x.Quantity)
+            .Select(x => DescribeShortage(x.Product))
             .ToList();
 
         if (shortages.Count > 0)
@@ -139,15 +134,19 @@ public class OrdersService(
         }
 
         var items = cart.Items.Select(CreateOrderItem).ToList();
+        var subtotal = items.Sum(x => x.Price * x.Quantity);
+        var discount = DiscountService.CalculateDiscount(cart.Coupon, subtotal);
+        var deliveryFee = CalculateDeliveryFee(subtotal);
+
+        // For example a price change. Never charge for something the customer hasn't seen
+        if (!MatchesWhatWasShown(orderDto, cart, subtotal + deliveryFee - discount))
+        {
+            context.ChangeTracker.Clear();
+            return new(null, "Your order has changed. Please check it before paying.");
+        }
 
         foreach (var item in cart.Items)
             item.Product.QuantityInStock -= item.Quantity;
-
-        var subtotal = items.Sum(x => x.Price * x.Quantity);
-        var discount =
-            cart.Coupon == null
-                ? 0
-                : await discountService.CalculateDiscountFromAmount(cart.Coupon, subtotal);
 
         if (order == null)
         {
@@ -172,7 +171,7 @@ public class OrdersService(
 
         order.OrderItems = items;
         order.Subtotal = subtotal;
-        order.DeliveryFee = CalculateDeliveryFee(subtotal);
+        order.DeliveryFee = deliveryFee;
         order.Discount = discount;
 
         await context.SaveChangesAsync();
@@ -216,6 +215,33 @@ public class OrdersService(
                     order.Id
                 );
         }
+    }
+
+    private static bool MatchesWhatWasShown(CreateOrderDto shown, Cart cart, long total)
+    {
+        if (shown.ExpectedTotal is { } expectedTotal && expectedTotal != total)
+            return false;
+
+        return shown.ExpectedItems == null
+            || shown
+                .ExpectedItems.ToHashSet()
+                .SetEquals(
+                    cart.Items.Select(x => new ExpectedItemDto(
+                        x.ProductId,
+                        x.Quantity,
+                        x.Product.Price
+                    ))
+                );
+    }
+
+    private static string DescribeShortage(Product product)
+    {
+        if (product.IsDeleted)
+            return $"{product.Name} is no longer available.";
+
+        return product.QuantityInStock <= 0
+            ? $"{product.Name} is out of stock."
+            : $"We only have {product.QuantityInStock} of {product.Name}.";
     }
 
     private static long CalculateDeliveryFee(long subtotal) => subtotal > 10000 ? 0 : 500;

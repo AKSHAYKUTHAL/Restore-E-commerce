@@ -22,6 +22,9 @@ builder.Services.AddDbContext<StoreContext>(opt =>
 builder.Services.AddCors();
 builder.Services.AddAutoMapper(cfg => { }, AppDomain.CurrentDomain.GetAssemblies());
 builder.Services.AddTransient<ExceptionMiddleware>();
+builder.Services.AddSingleton<Stripe.IStripeClient>(_ => new Stripe.StripeClient(
+    builder.Configuration["StripeSettings:SecretKey"]
+));
 builder.Services.AddScoped<PaymentsService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<DiscountService>();

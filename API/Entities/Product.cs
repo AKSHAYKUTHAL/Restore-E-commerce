@@ -15,6 +15,10 @@ public class Product
     public int QuantityInStock { get; set; }
     public string? PublicId { get; set; }
 
+    // Deleted products are hidden, not erased: carts and past orders still refer to them
+    [JsonIgnore]
+    public bool IsDeleted { get; set; }
+
     // Changed by SQL Server on every update, so conflicting stock changes are detected
     [Timestamp]
     [JsonIgnore]

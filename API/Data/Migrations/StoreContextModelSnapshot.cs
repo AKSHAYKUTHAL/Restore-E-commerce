@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218054210_ReplacePlaceholderDescriptions";
+    public override string LastMigrationId => "20261218072741_AddProductIsDeleted";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -192,6 +192,9 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Property<string>("Description")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
+
+                b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
 
                 b.Property<string>("Name")
                     .IsRequired()

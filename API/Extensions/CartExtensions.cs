@@ -1,13 +1,39 @@
+using API.Data;
 using API.DTOs;
 using API.Entities;
+using API.Entities.OrderAggregate;
 using Microsoft.EntityFrameworkCore;
 
 namespace API.Extensions;
 
 public static class CartExtensions
 {
-    public static CartDto ToDto(this Cart cart)
+    /// <summary>
+    /// Stock this cart already holds through an order that isn't paid yet, per product.
+    /// It is still available to this customer, for example to retry after a declined card.
+    /// </summary>
+    public static async Task<Dictionary<int, int>> GetHeldStock(
+        this StoreContext context,
+        Cart? cart
+    )
     {
+        if (string.IsNullOrEmpty(cart?.PaymentIntentId))
+            return [];
+
+        var order = await context
+            .Orders.AsNoTracking()
+            .Include(x => x.OrderItems)
+            .FirstOrDefaultAsync(x =>
+                x.PaymentIntentId == cart.PaymentIntentId && x.OrderStatus == OrderStatus.Pending
+            );
+
+        return order?.OrderItems.ToDictionary(x => x.ItemOrdered.ProductId, x => x.Quantity) ?? [];
+    }
+
+    public static async Task<CartDto> ToDto(this Cart cart, StoreContext context)
+    {
+        var held = await context.GetHeldStock(cart);
+
         return new CartDto
         {
             CartId = cart.CartId,
@@ -24,7 +50,11 @@ public static class CartExtensions
                     Type = x.Product.Type,
                     PictureUrl = x.Product.PictureUrl,
                     Quantity = x.Quantity,
-                    QuantityInStock = x.Product.QuantityInStock,
+                    // None of a deleted product can be bought, whatever is left of it
+                    QuantityInStock = x.Product.IsDeleted
+                        ? 0
+                        : x.Product.QuantityInStock + held.GetValueOrDefault(x.ProductId),
+                    IsDeleted = x.Product.IsDeleted,
                 })
                 .ToList(),
         };

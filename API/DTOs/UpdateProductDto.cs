@@ -28,4 +28,7 @@ public class UpdateProductDto
     [Required]
     [Range(0, 200)]
     public int QuantityInStock { get; set; }
+
+    // The stock shown when the form was opened
+    public int? LoadedQuantity { get; set; }
 }

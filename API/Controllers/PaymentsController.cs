@@ -4,6 +4,7 @@ using API.Extensions;
 using API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Stripe;
 
 namespace API.Controllers;
@@ -11,6 +12,7 @@ namespace API.Controllers;
 public class PaymentsController(
     PaymentsService paymentsService,
     OrdersService ordersService,
+    Services.DiscountService discountService,
     StoreContext context,
     IConfiguration config,
     ILogger<PaymentsController> logger
@@ -25,23 +27,43 @@ public class PaymentsController(
         if (cart == null || cart.Items.Count == 0)
             return BadRequest("Your cart is empty");
 
-        var intent = await paymentsService.CreateOrUpdatePaymentIntent(cart);
+        string? removedVoucher = null;
+        PaymentIntent intent;
 
-        if (intent == null)
-            return BadRequest("Problem with creating payment intent");
+        try
+        {
+            if (cart.Coupon != null && !await discountService.IsStillValid(cart.Coupon))
+            {
+                removedVoucher = cart.Coupon.PromotionCode;
+                cart.Coupon = null;
+            }
+
+            intent = await paymentsService.CreateOrUpdatePaymentIntent(cart);
+        }
+        catch (Exception ex) when (ex is StripeException or HttpRequestException)
+        {
+            logger.LogError(ex, "Failed to prepare the payment for cart {CartId}", cart.CartId);
+            return BadRequest("We couldn't reach our payment provider. Please try again.");
+        }
 
         cart.PaymentIntentId ??= intent.Id;
         cart.ClientSecret ??= intent.ClientSecret;
 
         if (context.ChangeTracker.HasChanges())
-        {
-            var results = await context.SaveChangesAsync() > 0;
+            await context.SaveChangesAsync();
 
-            if (!results)
-                return BadRequest("Problem updating the cart with intent");
-        }
+        var cartDto = await cart.ToDto(context);
+        cartDto.RemovedVoucher = removedVoucher;
 
-        return cart.ToDto();
+        if (intent.Status is "succeeded" or "processing")
+            cartDto.PaidOrderId = await context
+                .Orders.Where(x =>
+                    x.PaymentIntentId == intent.Id && x.BuyerEmail == User.GetUsername()
+                )
+                .Select(x => (int?)x.Id)
+                .FirstOrDefaultAsync();
+
+        return cartDto;
     }
 
     [HttpPost("webhook")]

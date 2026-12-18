@@ -40,4 +40,6 @@ export interface IPaymentSummary {
 export interface ICreateOrder {
   shippingAddress: IShippingAddress;
   paymentSummary: IPaymentSummary;
+  expectedTotal: number;
+  expectedItems: { productId: number; quantity: number; price: number }[];
 }

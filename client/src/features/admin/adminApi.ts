@@ -31,7 +31,10 @@ export const adminApi = createApi({
       },
       onQueryStarted: refreshShop,
     }),
-    updateProduct: builder.mutation<void, { id: number; data: FormData }>({
+    updateProduct: builder.mutation<
+      { quantityInStock: number },
+      { id: number; data: FormData }
+    >({
       query: ({ id, data }) => {
         data.append("id", id.toString());
         return {

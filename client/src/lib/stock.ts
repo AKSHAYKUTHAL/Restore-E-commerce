@@ -7,11 +7,20 @@ export const getShortItems = (items: Item[] = []) =>
   items.filter((item) => item.quantity > item.quantityInStock);
 
 /** The stock problem of one cart item, if it has one. */
-export function getShortage({ quantity, quantityInStock }: Item) {
+export function getShortage({ quantity, quantityInStock, isDeleted }: Item) {
+  if (isDeleted) return "No longer available";
   if (quantity <= quantityInStock) return undefined;
   return quantityInStock <= 0
     ? "Out of stock"
     : `Only ${quantityInStock} left`;
+}
+
+/** The same problem as a full sentence, for when the item isn't next to it. */
+export function describeShortage({ name, quantityInStock, isDeleted }: Item) {
+  if (isDeleted) return `${name} is no longer available.`;
+  return quantityInStock <= 0
+    ? `${name} is out of stock.`
+    : `We only have ${quantityInStock} of ${name}.`;
 }
 
 /** How much is left, with the theme colour that goes with it. */

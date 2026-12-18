@@ -1,21 +1,17 @@
-using System;
 using API.Entities;
 using Stripe;
 
 namespace API.Services;
 
-public class DiscountService
+public class DiscountService(IStripeClient stripe)
 {
-    public DiscountService(IConfiguration config)
-    {
-        StripeConfiguration.ApiKey = config["StripeSettings:SecretKey"];
-    }
-
+    /// <summary>
+    /// The coupon behind a voucher code, or null when the code is unknown, expired or deleted.
+    /// </summary>
     public async Task<AppCoupon?> GetCouponFromPromoCode(string code)
     {
-        var promoService = new PromotionCodeService();
-
-        var promoCodes = await promoService.ListAsync(
+        // Stripe only counts a code as active while it can still be used
+        var promoCodes = await new PromotionCodeService(stripe).ListAsync(
             new PromotionCodeListOptions { Code = code, Active = true }
         );
 
@@ -25,7 +21,16 @@ public class DiscountService
         if (promoCode == null || couponId == null)
             return null;
 
-        var coupon = await new CouponService().GetAsync(couponId);
+        Coupon coupon;
+
+        try
+        {
+            coupon = await new CouponService(stripe).GetAsync(couponId);
+        }
+        catch (StripeException ex) when (ex.StripeError?.Code == "resource_missing")
+        {
+            return null;
+        }
 
         return new AppCoupon
         {
@@ -37,32 +42,27 @@ public class DiscountService
         };
     }
 
-    public async Task<long> CalculateDiscountFromAmount(
-        AppCoupon appCoupon,
-        long amount,
-        bool removeDiscount = false
-    )
+    public async Task<bool> IsStillValid(AppCoupon coupon)
     {
-        if (removeDiscount)
+        var current = await GetCouponFromPromoCode(coupon.PromotionCode);
+
+        return current?.CouponId == coupon.CouponId;
+    }
+
+    // Uses the saved values: Stripe doesn't allow a coupon's discount to be changed
+    public static long CalculateDiscount(AppCoupon? coupon, long amount)
+    {
+        if (coupon == null)
             return 0;
 
-        var couponService = new CouponService();
-        var coupon = await couponService.GetAsync(appCoupon.CouponId);
+        var discount =
+            coupon.AmountOff
+            ?? (long)
+                Math.Round(
+                    amount * ((coupon.PercentOff ?? 0) / 100),
+                    MidpointRounding.AwayFromZero
+                );
 
-        long discount = 0;
-
-        if (coupon.AmountOff.HasValue)
-        {
-            discount = coupon.AmountOff.Value;
-        }
-        else if (coupon.PercentOff.HasValue)
-        {
-            discount = (long)
-                Math.Round(amount * (coupon.PercentOff.Value / 100), MidpointRounding.AwayFromZero);
-        }
-
-        discount = Math.Min(discount, amount);
-
-        return removeDiscount ? -discount : discount;
+        return Math.Min(discount, amount);
     }
 }
