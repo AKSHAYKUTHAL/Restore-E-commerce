@@ -24,6 +24,7 @@ public static class CartExtensions
                     Type = x.Product.Type,
                     PictureUrl = x.Product.PictureUrl,
                     Quantity = x.Quantity,
+                    QuantityInStock = x.Product.QuantityInStock,
                 })
                 .ToList(),
         };

@@ -29,7 +29,19 @@ export const useCart = () => {
   // Never discount more than the subtotal (same clamp as the API)
   discount = Math.min(discount, subtotal);
 
+  // Stock can drop after an item was added, for example when someone else buys it
+  const exceedsStock =
+    cart?.items.some((item) => item.quantity > item.quantityInStock) ?? false;
+
   const total = subtotal - discount + deliveryFee;
 
-  return { cart, subtotal, deliveryFee, discount, total, clearCart };
+  return {
+    cart,
+    subtotal,
+    deliveryFee,
+    discount,
+    total,
+    exceedsStock,
+    clearCart,
+  };
 };

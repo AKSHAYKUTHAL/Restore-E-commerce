@@ -17,6 +17,7 @@ export class Item {
     this.brand = product.brand;
     this.type = product.type;
     this.quantity = quantity;
+    this.quantityInStock = product.quantityInStock;
   }
 
   productId: number;
@@ -26,6 +27,7 @@ export class Item {
   brand: string;
   type: string;
   quantity: number;
+  quantityInStock: number;
 }
 
 export interface ICoupon {

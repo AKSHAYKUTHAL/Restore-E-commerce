@@ -21,9 +21,15 @@ export const createProductSchema = z
       .min(100, "Price must be at least $1.00"),
     type: z.string({ error: "Type is required" }),
     brand: z.string({ error: "Brand is required" }),
-    quantityInStock: z.coerce
-      .number({ error: "Quantity is required" })
-      .min(1, "Quantity must be at least 1"),
+    // An emptied field would otherwise be read as 0, which is a valid quantity
+    quantityInStock: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.coerce
+        .number({ error: "Quantity is required" })
+        .int("Quantity must be a whole number")
+        .min(0, "Quantity can't be below 0")
+        .max(200, "Quantity can't be above 200"),
+    ),
     pictureUrl: z.string().optional(),
     file: fileSchema.optional(),
   })

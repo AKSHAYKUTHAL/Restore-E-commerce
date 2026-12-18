@@ -46,7 +46,7 @@ public class DbInitializer
             {
                 Name = "Angular Speedster Board 2000",
                 Description =
-                    "Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Maecenas porttitor congue massa. Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "A bold all-mountain board with a black base and bright teal and coral graphics. Bindings come fitted, so you can go straight from the box to the lift.",
                 Price = 20000,
                 PictureUrl = "/images/products/sb-ang1.png",
                 Brand = "Angular",
@@ -56,7 +56,8 @@ public class DbInitializer
             new()
             {
                 Name = "Green Angular Board 3000",
-                Description = "Nunc viverra imperdiet enim. Fusce est. Vivamus a tellus.",
+                Description =
+                    "Deep green fading into white, with clean diagonal lines from nose to tail. A calm-looking board for riders who like to keep things smooth.",
                 Price = 15000,
                 PictureUrl = "/images/products/sb-ang2.png",
                 Brand = "Angular",
@@ -67,7 +68,7 @@ public class DbInitializer
             {
                 Name = "Core Board Speed Rush 3",
                 Description =
-                    "Suspendisse dui purus, scelerisque at, vulputate vitae, pretium mattis, nunc. Mauris eget neque at sem venenatis eleifend. Ut nonummy.",
+                    "Dark wood tones with a burst of copper light across the middle. Made to stand out on the slope, with bindings already in place.",
                 Price = 18000,
                 PictureUrl = "/images/products/sb-core1.png",
                 Brand = "NetCore",
@@ -78,7 +79,7 @@ public class DbInitializer
             {
                 Name = "Net Core Super Board",
                 Description =
-                    "Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. Proin pharetra nonummy pede. Mauris et orci.",
+                    "Our top board. Sharp purple and silver geometry on the top, a matching white design underneath, and bindings ready to ride.",
                 Price = 30000,
                 PictureUrl = "/images/products/sb-core2.png",
                 Brand = "NetCore",
@@ -89,7 +90,7 @@ public class DbInitializer
             {
                 Name = "React Board Super Whizzy Fast",
                 Description =
-                    "Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Maecenas porttitor congue massa. Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "Forest green artwork with pine trees at the nose and flowing contour lines below. One for long, fast runs between the trees.",
                 Price = 25000,
                 PictureUrl = "/images/products/sb-react1.png",
                 Brand = "React",
@@ -100,7 +101,7 @@ public class DbInitializer
             {
                 Name = "Typescript Entry Board",
                 Description =
-                    "Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Maecenas porttitor congue massa. Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "A friendly first board in icy blue, with a detailed pattern on both sides. Easy to like and priced for getting started.",
                 Price = 12000,
                 PictureUrl = "/images/products/sb-ts1.png",
                 Brand = "TypeScript",
@@ -111,7 +112,7 @@ public class DbInitializer
             {
                 Name = "Core Blue Hat",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "A structured blue cap with a curved peak and a ribbed band. Good for bright days on the mountain and the walk home after.",
                 Price = 1000,
                 PictureUrl = "/images/products/hat-core1.png",
                 Brand = "NetCore",
@@ -122,7 +123,7 @@ public class DbInitializer
             {
                 Name = "Green React Woolen Hat",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "A soft green beanie with a thick ribbed cuff that folds down over your ears. Warm, simple and easy to pack.",
                 Price = 8000,
                 PictureUrl = "/images/products/hat-react1.png",
                 Brand = "React",
@@ -133,7 +134,7 @@ public class DbInitializer
             {
                 Name = "Purple React Woolen Hat",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "A purple cap with stitched chevron panels and a neat curved peak. Comfortable on the slopes and just as good in town.",
                 Price = 1500,
                 PictureUrl = "/images/products/hat-react2.png",
                 Brand = "React",
@@ -144,7 +145,7 @@ public class DbInitializer
             {
                 Name = "Blue Code Gloves",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "Teal gloves with ribbed knuckles and a buckled wrist strap. They close snugly to help keep the snow out.",
                 Price = 1800,
                 PictureUrl = "/images/products/glove-code1.png",
                 Brand = "VS Code",
@@ -155,7 +156,7 @@ public class DbInitializer
             {
                 Name = "Green Code Gloves",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "Green gloves with a long cuff and an adjustable wrist strap. The padded fingers still leave you room to grip.",
                 Price = 1500,
                 PictureUrl = "/images/products/glove-code2.png",
                 Brand = "VS Code",
@@ -166,7 +167,7 @@ public class DbInitializer
             {
                 Name = "Purple React Gloves",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "Muted purple gloves with textured panels and protective knuckle pads. A buckle at the wrist keeps them in place.",
                 Price = 1600,
                 PictureUrl = "/images/products/glove-react1.png",
                 Brand = "React",
@@ -177,7 +178,7 @@ public class DbInitializer
             {
                 Name = "Green React Gloves",
                 Description =
-                    "Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "Bright green gloves with chunky padding across the hand and a wide buckled cuff. Easy to spot in a snowstorm.",
                 Price = 1400,
                 PictureUrl = "/images/products/glove-react2.png",
                 Brand = "React",
@@ -188,7 +189,7 @@ public class DbInitializer
             {
                 Name = "Redis Red Boots",
                 Description =
-                    "Suspendisse dui purus, scelerisque at, vulputate vitae, pretium mattis, nunc. Mauris eget neque at sem venenatis eleifend. Ut nonummy.",
+                    "Bold red boots with three buckles and a padded black lining. The deep tread helps with grip on the way to the lift.",
                 Price = 25000,
                 PictureUrl = "/images/products/boot-redis1.png",
                 Brand = "Redis",
@@ -199,7 +200,7 @@ public class DbInitializer
             {
                 Name = "Core Red Boots",
                 Description =
-                    "Lorem ipsum dolor sit amet, consectetuer adipiscing elit. Maecenas porttitor congue massa. Fusce posuere, magna sed pulvinar ultricies, purus lectus malesuada libero, sit amet commodo magna eros quis urna.",
+                    "Red and black boots with quick-adjust dials and a tall, supportive shape. Built to look fast before you even start moving.",
                 Price = 18999,
                 PictureUrl = "/images/products/boot-core2.png",
                 Brand = "NetCore",
@@ -210,7 +211,7 @@ public class DbInitializer
             {
                 Name = "Core Purple Boots",
                 Description =
-                    "Pellentesque habitant morbi tristique senectus et netus et malesuada fames ac turpis egestas. Proin pharetra nonummy pede. Mauris et orci.",
+                    "Purple boots with sturdy buckles and a pale sole. A padded lining keeps them comfortable from first lift to last run.",
                 Price = 19999,
                 PictureUrl = "/images/products/boot-core1.png",
                 Brand = "NetCore",
@@ -220,7 +221,8 @@ public class DbInitializer
             new()
             {
                 Name = "Angular Purple Boots",
-                Description = "Aenean nec lorem. In porttitor. Donec laoreet nonummy augue.",
+                Description =
+                    "Vivid purple boots with a dial at the ankle, speed laces and a chunky matching sole. Hard to miss, easy to fasten.",
                 Price = 15000,
                 PictureUrl = "/images/products/boot-ang2.png",
                 Brand = "Angular",
@@ -231,7 +233,7 @@ public class DbInitializer
             {
                 Name = "Angular Blue Boots",
                 Description =
-                    "Suspendisse dui purus, scelerisque at, vulputate vitae, pretium mattis, nunc. Mauris eget neque at sem venenatis eleifend. Ut nonummy.",
+                    "Blue boots with metal buckles, speed laces and a pull loop at the back. Quick to get on, even with cold hands.",
                 Price = 18000,
                 PictureUrl = "/images/products/boot-ang1.png",
                 Brand = "Angular",

@@ -1,9 +1,7 @@
-import { Box, Button, Paper } from "@mui/material";
-import Search from "./Search";
-import RadioButtonGroup from "../../app/shared/components/RadioButtonGroup";
+import { Box, Button, Chip, Typography } from "@mui/material";
 import { useAppDispatch, useAppSelector } from "../../app/store/store";
-import { resetParams, setBrands, setOrderBy, setTypes } from "./catalogSlice";
-import CheckboxButtons from "../../app/shared/components/CheckboxButtons";
+import { resetParams, setBrands, setTypes } from "./catalogSlice";
+import Search from "./Search";
 
 type Props = {
   filtersData: {
@@ -12,54 +10,91 @@ type Props = {
   };
 };
 
-const sortOptions = [
-  { value: "name", label: "Alphabetical" },
-  { value: "priceDesc", label: "Price: High to Low" },
-  { value: "price", label: "Price: Low to High" },
-];
+type ChipGroupProps = {
+  title: string;
+  items: string[];
+  selected: string[];
+  onChange: (items: string[]) => void;
+};
 
-export default function Filters({ filtersData: data }: Props) {
-  const { orderBy, brands, types } = useAppSelector((state) => state.catalog);
-  const dispatch = useAppDispatch();
+function ChipGroup({ title, items, selected, onChange }: ChipGroupProps) {
+  const toggle = (item: string) =>
+    onChange(
+      selected.includes(item)
+        ? selected.filter((x) => x !== item)
+        : [...selected, item],
+    );
 
   return (
     <Box
-      display="flex"
-      flexDirection="column"
-      gap={3}
+      role="group"
+      aria-label={title}
     >
-      <Paper>
-        <Search />
-      </Paper>
+      <Typography
+        variant="h6"
+        component="h2"
+        sx={{ mb: 1.25 }}
+      >
+        {title}
+      </Typography>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+        {items.map((item) => {
+          const isSelected = selected.includes(item);
+          return (
+            <Chip
+              key={item}
+              label={item}
+              aria-pressed={isSelected}
+              variant={isSelected ? "filled" : "outlined"}
+              onClick={() => toggle(item)}
+              sx={{
+                height: 38,
+                px: 0.5,
+                borderRadius: 999,
+                fontSize: ".95rem",
+                fontWeight: 600,
+                ...(isSelected && {
+                  bgcolor: "text.primary",
+                  color: "background.default",
+                  "&:hover, &:focus": { bgcolor: "text.secondary" },
+                }),
+              }}
+            />
+          );
+        })}
+      </Box>
+    </Box>
+  );
+}
 
-      <Paper sx={{ p: 3 }}>
-        <RadioButtonGroup
-          options={sortOptions}
-          selectedValue={orderBy}
-          onChange={(e) => dispatch(setOrderBy(e.target.value))}
-        />
-      </Paper>
+export default function Filters({ filtersData }: Props) {
+  const { brands, types, searchTerm } = useAppSelector(
+    (state) => state.catalog,
+  );
+  const dispatch = useAppDispatch();
+  const hasFilters = brands.length > 0 || types.length > 0 || !!searchTerm;
 
-      <Paper sx={{ p: 3 }}>
-        <CheckboxButtons
-          items={data.brands}
-          checked={brands}
-          onChange={(items: string[]) => dispatch(setBrands(items))}
-        />
-      </Paper>
-
-      <Paper sx={{ p: 3 }}>
-        <CheckboxButtons
-          items={data.types}
-          checked={types}
-          onChange={(items: string[]) => dispatch(setTypes(items))}
-        />
-      </Paper>
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <Search />
+      <ChipGroup
+        title="Type"
+        items={filtersData.types}
+        selected={types}
+        onChange={(items) => dispatch(setTypes(items))}
+      />
+      <ChipGroup
+        title="Brand"
+        items={filtersData.brands}
+        selected={brands}
+        onChange={(items) => dispatch(setBrands(items))}
+      />
       <Button
-        onClick={() => {
-          dispatch(resetParams());
-          window.scrollTo({ top: 0, behavior: "smooth" });
-        }}
+        color="inherit"
+        variant="outlined"
+        disabled={!hasFilters}
+        onClick={() => dispatch(resetParams())}
+        sx={{ alignSelf: "flex-start" }}
       >
         Reset filters
       </Button>

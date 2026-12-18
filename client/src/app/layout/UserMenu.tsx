@@ -1,5 +1,5 @@
 import {
-  Button,
+  IconButton,
   Menu,
   Fade,
   MenuItem,
@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import type { User } from "../models/user";
-import { History, Inventory, Logout, Person } from "@mui/icons-material";
+import { History, Inventory, Logout, PersonOutline } from "@mui/icons-material";
 import { useLogoutMutation } from "../../features/account/accountApi";
 import { Link } from "react-router-dom";
 
@@ -32,32 +32,37 @@ export default function UserMenu({ user }: Props) {
 
   return (
     <div>
-      <Button
+      <IconButton
+        id="account-button"
         color="inherit"
         onClick={handleClick}
-        size="large"
-        sx={{ fontSize: "1.1rem" }}
+        aria-label="Account menu"
+        aria-haspopup="true"
+        aria-expanded={open}
       >
-        <Typography>{user.email}</Typography>
-      </Button>
+        <PersonOutline />
+      </IconButton>
       <Menu
         id="fade-menu"
         slotProps={{
           list: {
-            "aria-labelledby": "fade-button",
+            "aria-labelledby": "account-button",
           },
         }}
         slots={{ transition: Fade }}
         anchorEl={anchorEl}
         open={open}
         onClose={handleClose}
+        onClick={handleClose}
       >
-        <MenuItem>
-          <ListItemIcon>
-            <Person />
-          </ListItemIcon>
-          <ListItemText>My Profile</ListItemText>
-        </MenuItem>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ px: 2, py: 1 }}
+        >
+          {user.email}
+        </Typography>
+        <Divider sx={{ mb: 1 }} />
 
         <MenuItem
           component={Link}

@@ -1,0 +1,330 @@
+:root {
+  --night: #071631;
+  --jacket: #ffcf1a;
+  --gutter: clamp(20px, 4vw, 72px);
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+:focus-visible {
+  outline: 3px solid var(--jacket);
+  outline-offset: 3px;
+}
+
+img {
+  max-width: 100%;
+}
+
+/* Page changes: crossfade, with the product photo travelling between pages */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 0.28s;
+}
+::view-transition-group(product-image) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease);
+}
+
+/* ---------- Hero ---------- */
+.slope {
+  position: relative;
+  height: 100svh;
+  min-height: 620px;
+  max-height: 1080px;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(#0a2352, #17448a 46%);
+  touch-action: pan-y;
+}
+.slope__photo {
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 78%;
+  object-fit: cover;
+  object-position: 50% 100%;
+  mask-image: linear-gradient(transparent, #000 26%);
+}
+.slope__tracks,
+.slope__rider {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.slope__tracks {
+  mix-blend-mode: multiply;
+}
+.slope__copy {
+  position: relative;
+  padding: clamp(88px, 13vh, 132px) var(--gutter) 0;
+}
+.slope__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px 32px;
+  margin-top: clamp(16px, 2.6vh, 28px);
+}
+.slope__row p {
+  margin: 0;
+  max-width: 34ch;
+  font-size: 1.1rem;
+  line-height: 1.45;
+}
+.slope h1 span {
+  display: inline-block;
+  animation: rise 0.9s var(--ease) both;
+}
+.slope h1 span:nth-child(2) {
+  animation-delay: 0.08s;
+}
+.slope h1 span:nth-child(3) {
+  animation-delay: 0.16s;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em) rotate(2deg);
+  }
+}
+
+/* ---------- Category panels ---------- */
+.panels {
+  display: flex;
+  gap: 12px;
+  height: clamp(420px, 62vh, 600px);
+}
+.panel {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 22px;
+  color: #fff;
+  text-decoration: none;
+  background: var(--night);
+  transition: flex-grow 0.6s var(--ease);
+}
+.panel img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.8s var(--ease);
+}
+.panel::after {
+  content: "";
+  position: absolute;
+  inset: 45% 0 0;
+  background: linear-gradient(transparent, rgb(7 22 49 / 0.88));
+}
+.panel__label {
+  position: absolute;
+  z-index: 1;
+  inset: auto 22px 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: clamp(1.3rem, 2.1vw, 2rem);
+  font-weight: 800;
+  font-stretch: 125%;
+  letter-spacing: -0.03em;
+}
+.panel__label svg {
+  transition: transform 0.4s var(--ease);
+}
+@media (hover: hover) {
+  .panel:hover,
+  .panel:focus-visible {
+    flex-grow: 2.1;
+  }
+  .panel:hover img {
+    transform: scale(1.05);
+  }
+  .panel:hover .panel__label svg {
+    transform: translateX(6px);
+  }
+}
+@media (max-width: 760px) {
+  .panels {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    height: auto;
+  }
+  .panel {
+    aspect-ratio: 4 / 5;
+  }
+  .panel__label {
+    inset: auto 14px 14px;
+  }
+}
+
+/* ---------- Product card ---------- */
+.card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  perspective: 900px;
+}
+.card__link {
+  color: inherit;
+  text-decoration: none;
+  border-radius: 20px;
+}
+.card__photo {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 20px;
+  background: #dfe6ee;
+  transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition:
+    transform 0.35s var(--ease),
+    box-shadow 0.35s var(--ease);
+}
+.card__photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.6s var(--ease);
+}
+/* Light that follows the pointer, like sun on fresh snow */
+.card__photo::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: radial-gradient(
+    circle at var(--mx, 50%) var(--my, 50%),
+    rgb(255 255 255 / 0.5),
+    transparent 46%
+  );
+  transition: opacity 0.35s;
+}
+.card--sold-out .card__photo img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .card:hover .card__photo {
+    box-shadow: 0 26px 44px -22px rgb(4 16 40 / 0.55);
+  }
+  .card:hover .card__photo img {
+    transform: scale(1.06);
+  }
+  .card:hover .card__photo::after {
+    opacity: 1;
+  }
+}
+
+/* ---------- Product rail ---------- */
+.rail {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: clamp(230px, 23vw, 320px);
+  gap: 24px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  /* Runs to the screen edges, with room for the shadows that overflow clips */
+  padding: 12px var(--gutter) 44px;
+  margin: 0 calc(var(--gutter) * -1);
+  scroll-padding-inline: var(--gutter);
+}
+.rail > * {
+  scroll-snap-align: start;
+}
+
+/* ---------- Full-width photo ---------- */
+.air {
+  position: relative;
+  height: clamp(460px, 78vh, 760px);
+  overflow: hidden;
+  color: #fff;
+  background: var(--night);
+}
+.air img {
+  position: absolute;
+  inset: -12% 0;
+  width: 100%;
+  height: 124%;
+  object-fit: cover;
+  object-position: 32% 50%;
+}
+.air__copy {
+  position: absolute;
+  right: clamp(20px, 5vw, 80px);
+  top: 50%;
+  width: min(46%, 620px);
+  transform: translateY(-50%);
+}
+@media (max-width: 760px) {
+  .air__copy {
+    inset: 28px 20px auto;
+    width: auto;
+    transform: none;
+  }
+  .air img {
+    object-position: 36% 50%;
+  }
+}
+@supports (animation-timeline: view()) {
+  .air img {
+    animation: drift linear both;
+    animation-timeline: view();
+  }
+  .reveal {
+    animation: reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 5% entry 55%;
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(-8%);
+  }
+  to {
+    transform: translateY(8%);
+  }
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(48px);
+  }
+}
+
+/* ---------- Product page ---------- */
+.zoom {
+  overflow: hidden;
+  border-radius: 26px;
+  aspect-ratio: 1;
+  background: #dfe6ee;
+  cursor: zoom-in;
+}
+.zoom img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform-origin: var(--mx, 50%) var(--my, 50%);
+  transition: transform 0.4s var(--ease);
+}
+@media (hover: hover) {
+  .zoom:hover img {
+    transform: scale(1.9);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+}

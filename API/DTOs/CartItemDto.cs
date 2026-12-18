@@ -9,5 +9,6 @@ public class CartItemDto
     public required string Brand { get; set; }
     public required string Type { get; set; }
     public int Quantity { get; set; }
+    public int QuantityInStock { get; set; }
 
 }

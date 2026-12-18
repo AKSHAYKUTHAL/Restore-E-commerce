@@ -8,6 +8,7 @@ import type { Pagination } from "../../app/models/pagination";
 export const catalogApi = createApi({
   reducerPath: "catalogApi",
   baseQuery: baseQueryWithErrorHandling,
+  tagTypes: ["Products"],
   endpoints: (builder) => ({
     fetchProducts: builder.query<
       { items: IProduct[]; pagination: Pagination },
@@ -26,12 +27,15 @@ export const catalogApi = createApi({
           : null;
         return { items, pagination };
       },
+      providesTags: ["Products"],
     }),
     fetchProductDetails: builder.query<IProduct, number>({
       query: (productId) => `products/${productId}`,
+      providesTags: ["Products"],
     }),
     fetchFilters: builder.query<{ brands: string[]; types: string[] }, void>({
       query: () => "products/filters",
+      providesTags: ["Products"],
     }),
   }),
 });
