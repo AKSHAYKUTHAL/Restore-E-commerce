@@ -1,5 +1,6 @@
 import { Box, Typography } from "@mui/material";
 import { currencyFormat } from "../../../lib/util";
+import ProductPhoto from "./ProductPhoto";
 
 type Props = {
   item: { name: string; pictureUrl: string; price: number; quantity: number };
@@ -13,16 +14,9 @@ export default function OrderLine({ item, problem }: Props) {
       component="li"
       sx={{ display: "flex", alignItems: "center", gap: 2, py: 1 }}
     >
-      <Box
-        component="img"
+      <ProductPhoto
         src={item.pictureUrl}
-        alt=""
-        sx={{
-          width: 64,
-          aspectRatio: "1",
-          objectFit: "cover",
-          borderRadius: 1.5,
-        }}
+        size={64}
       />
       <Box sx={{ flexGrow: 1, minWidth: 0 }}>
         <Typography sx={{ fontWeight: 700, lineHeight: 1.3 }}>

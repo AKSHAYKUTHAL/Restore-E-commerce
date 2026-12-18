@@ -1,285 +1,95 @@
+import { ArrowBack } from "@mui/icons-material";
+import { Alert, Button, Grid2, Skeleton, Typography } from "@mui/material";
 import { Link, useParams } from "react-router-dom";
+import LoadError from "../../app/shared/components/LoadError";
+import { getOrderStatus } from "../../lib/orderStatus";
 import { useFetchOrderDetailedQuery } from "./orderApi";
-import {
-  Box,
-  Button,
-  Card,
-  Divider,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableRow,
-  Typography,
-} from "@mui/material";
-import { format } from "date-fns";
-import {
-  currencyFormat,
-  formatAddressString,
-  formatPaymentString,
-} from "../../lib/util";
+import OrderFacts from "./OrderFacts";
+import OrderItems from "./OrderItems";
+import OrderStatusChip from "./OrderStatusChip";
 
 export default function OrderDetailedPage() {
   const { id } = useParams();
-
-  const { data: order, isLoading } = useFetchOrderDetailedQuery(+id!, {
+  const {
+    data: order,
+    isLoading,
+    isFetching,
+    refetch,
+  } = useFetchOrderDetailedQuery(Number(id), {
     refetchOnMountOrArgChange: true,
   });
 
-  if (isLoading) return <Typography variant="h5">Loading order...</Typography>;
+  if (isLoading)
+    return (
+      <Skeleton
+        variant="rounded"
+        height={420}
+        sx={{ borderRadius: 3 }}
+      />
+    );
 
-  if (!order) return <Typography variant="h5">Order not found</Typography>;
+  if (!order)
+    return (
+      <LoadError
+        message="This order didn't load"
+        onRetry={refetch}
+      />
+    );
+
+  const { color, explanation } = getOrderStatus(order.orderStatus);
 
   return (
-    <Card sx={{ p: 2, maxWidth: "md", mx: "auto" }}>
-      <Box
-        display="flex"
-        justifyContent="space-between"
-        alignItems="center"
+    <>
+      <Button
+        component={Link}
+        to="/orders"
+        viewTransition
+        color="inherit"
+        startIcon={<ArrowBack />}
+        sx={{ ml: -2.5, mb: 2 }}
       >
-        <Typography
-          variant="h5"
-          align="center"
-        >
-          Order summary for #{order.id}
-        </Typography>
-        <Button
-          component={Link}
-          to="/orders"
-          variant="outlined"
-        >
-          Back to orders
-        </Button>
-      </Box>
-      <Divider sx={{ my: 2, borderBottomWidth: 8 }} />
-      <Box>
-        <Typography
-          variant="h6"
-          fontWeight="bold"
-        >
-          Billing and delivery information
-        </Typography>
-        <Box component="dl">
+        My orders
+      </Button>
+      <Grid2
+        container
+        spacing={{ xs: 2, md: 8 }}
+      >
+        <Grid2 size={{ xs: 12, md: 6 }}>
           <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
+            variant="h2"
+            component="h1"
+            sx={{ mb: 2 }}
           >
-            Shipping address
+            Order #{order.id}
           </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {formatAddressString(order.shippingAddress)}
-          </Typography>
-        </Box>
-        <Box component="dl">
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Payment info
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {formatPaymentString(order.paymentSummary)}
-          </Typography>
-        </Box>
-      </Box>
-      <Divider sx={{ my: 2, borderBottomWidth: 5 }} />
-      <Box>
-        <Typography
-          variant="h6"
-          fontWeight="bold"
-        >
-          Order details
-        </Typography>
-        <Box component="dl">
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Email address
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {order.buyerEmail}
-          </Typography>
-        </Box>
-        <Box component="dl">
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Order status
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {order.orderStatus}
-          </Typography>
-        </Box>
-        <Box component="dl">
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Order date
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {format(order.orderDate, "dd MMM yyyy")}
-          </Typography>
-        </Box>
-      </Box>
-      <Divider sx={{ my: 2, borderBottomWidth: 5 }} />
-      <TableContainer>
-        <Table>
-          <TableBody>
-            {order.orderItems.map((item) => (
-              <TableRow
-                key={item.productId}
-                sx={{ borderBottom: "1px solid rgba(224, 224, 224, 1)" }}
-              >
-                <TableCell sx={{ py: 5 }}>
-                  <Box
-                    display="flex"
-                    gap={3}
-                    alignItems="center"
+          <OrderStatusChip status={order.orderStatus} />
+          {explanation && (
+            <Alert
+              severity={color}
+              sx={{ mt: 3 }}
+              action={
+                order.orderStatus === "Pending" && (
+                  <Button
+                    color="inherit"
+                    size="small"
+                    disabled={isFetching}
+                    onClick={refetch}
+                    sx={{ whiteSpace: "nowrap" }}
                   >
-                    <img
-                      src={item.pictureUrl}
-                      alt={item.name}
-                      style={{ width: 40, height: 40 }}
-                    />
-                    <Typography>{item.name}</Typography>
-                  </Box>
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={{ p: 4 }}
-                >
-                  {currencyFormat(item.price)}
-                </TableCell>
-                <TableCell
-                  align="center"
-                  sx={{ p: 4 }}
-                >
-                  x {item.quantity}
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={{ p: 4 }}
-                >
-                  {currencyFormat(item.price * item.quantity)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
-      <Box mx={3}>
-        <Box
-          component="dl"
-          display="flex"
-          justifyContent="space-between"
-        >
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Subtotal
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {currencyFormat(order.subtotal)}
-          </Typography>
-        </Box>
-        <Box
-          component="dl"
-          display="flex"
-          justifyContent="space-between"
-        >
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Discount
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-            color="green"
-          >
-            {currencyFormat(order.discount)}
-          </Typography>
-        </Box>
-        <Box
-          component="dl"
-          display="flex"
-          justifyContent="space-between"
-        >
-          <Typography
-            component="dt"
-            variant="subtitle1"
-            fontWeight="500"
-          >
-            Delivery fee
-          </Typography>
-          <Typography
-            component="dd"
-            variant="body2"
-            fontWeight="300"
-          >
-            {currencyFormat(order.deliveryFee)}
-          </Typography>
-        </Box>
-      </Box>
-      <Divider sx={{ borderBottomWidth: 8 }} />
-      <Box
-        component="dl"
-        display="flex"
-        justifyContent="space-between"
-        mx={3}
-      >
-        <Typography
-          component="dt"
-          variant="subtitle1"
-          fontWeight="500"
-        >
-          Total
-        </Typography>
-        <Typography
-          component="dd"
-          variant="body2"
-          fontWeight="700"
-        >
-          {currencyFormat(order.total)}
-        </Typography>
-      </Box>
-    </Card>
+                    Check again
+                  </Button>
+                )
+              }
+            >
+              {explanation}
+            </Alert>
+          )}
+          <OrderFacts order={order} />
+        </Grid2>
+        <Grid2 size={{ xs: 12, md: 6 }}>
+          <OrderItems order={order} />
+        </Grid2>
+      </Grid2>
+    </>
   );
 }

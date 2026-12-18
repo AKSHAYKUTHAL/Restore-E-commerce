@@ -16,7 +16,8 @@ public class OrdersController(StoreContext context, OrdersService ordersService)
     public async Task<ActionResult<List<OrderDto>>> GetOrders()
     {
         var orders = await context
-            .Orders.ProjectToDto()
+            .Orders.OrderByDescending(x => x.OrderDate)
+            .ProjectToDto()
             .Where(x => x.BuyerEmail == User.GetUsername())
             .ToListAsync();
 
