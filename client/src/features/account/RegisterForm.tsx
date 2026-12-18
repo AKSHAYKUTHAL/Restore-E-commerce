@@ -23,7 +23,7 @@ export default function RegisterForm() {
     register,
     handleSubmit,
     setError,
-    formState: { errors, isValid, isLoading },
+    formState: { errors, isValid, isSubmitting },
   } = useForm<RegisterSchema>({
     mode: "onTouched",
     resolver: zodResolver(registerSchema),
@@ -88,7 +88,7 @@ export default function RegisterForm() {
             helperText={errors.password?.message}
           />
           <Button
-            disabled={isLoading || !isValid}
+            disabled={isSubmitting || !isValid}
             variant="contained"
             type="submit"
           >

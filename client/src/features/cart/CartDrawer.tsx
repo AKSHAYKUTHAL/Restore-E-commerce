@@ -5,10 +5,12 @@ import {
   Drawer,
   IconButton,
   LinearProgress,
+  Skeleton,
   Typography,
 } from "@mui/material";
 import { Link } from "react-router-dom";
 import { setCartOpen } from "../../app/layout/uiSlice";
+import LoadError from "../../app/shared/components/LoadError";
 import { useAppDispatch, useAppSelector } from "../../app/store/store";
 import { useCart } from "../../lib/hooks/useCart";
 import { currencyFormat } from "../../lib/util";
@@ -20,7 +22,8 @@ const FREE_DELIVERY_OVER = 10000;
 export default function CartDrawer() {
   const open = useAppSelector((state) => state.ui.cartOpen);
   const dispatch = useAppDispatch();
-  const { cart, subtotal, exceedsStock } = useCart();
+  const { cart, subtotal, exceedsStock, isLoading, isError, refetch } =
+    useCart();
   const close = () => dispatch(setCartOpen(false));
 
   const items = cart?.items ?? [];
@@ -54,7 +57,17 @@ export default function CartDrawer() {
         </IconButton>
       </Box>
 
-      {items.length === 0 ? (
+      {isLoading ? (
+        <Skeleton
+          variant="rounded"
+          height={96}
+        />
+      ) : isError && !cart ? (
+        <LoadError
+          message="Your cart didn't load"
+          onRetry={refetch}
+        />
+      ) : items.length === 0 ? (
         <Box sx={{ my: "auto", textAlign: "center" }}>
           <Typography
             color="text.secondary"

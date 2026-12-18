@@ -1,12 +1,13 @@
 import { Button, Grid2, Skeleton, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
+import LoadError from "../../app/shared/components/LoadError";
 import OrderSummary from "../../app/shared/components/OrderSummary";
 import { useFetchCartQuery } from "./cartApi";
 import CartItem from "./CartItem";
 
 export default function CartPage() {
   // Always reload, so the stock levels are current before checkout
-  const { data, isLoading } = useFetchCartQuery(undefined, {
+  const { data, isLoading, isError, refetch } = useFetchCartQuery(undefined, {
     refetchOnMountOrArgChange: true,
   });
 
@@ -15,6 +16,14 @@ export default function CartPage() {
       <Skeleton
         variant="rounded"
         height={320}
+      />
+    );
+
+  if (isError && !data)
+    return (
+      <LoadError
+        message="Your cart didn't load"
+        onRetry={refetch}
       />
     );
 

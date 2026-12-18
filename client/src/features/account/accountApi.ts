@@ -48,7 +48,7 @@ export const accountApi = createApi({
         }
       },
     }),
-    userInfo: builder.query<User, void>({
+    userInfo: builder.query<User | null, void>({
       query: () => "account/user-info",
       providesTags: ["UserInfo"],
     }),

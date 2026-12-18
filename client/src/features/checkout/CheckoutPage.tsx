@@ -15,6 +15,7 @@ import {
   toProblem,
   voucherRemoved,
 } from "../../lib/checkoutProblem";
+import LoadError from "../../app/shared/components/LoadError";
 import { useFetchAddressQuery } from "../account/accountApi";
 import { useFetchCartQuery } from "../cart/cartApi";
 import { useCreatePaymentIntentMutation } from "./CheckoutApi";
@@ -26,9 +27,12 @@ const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PK);
 
 export default function CheckoutPage() {
   const { palette } = useTheme();
-  const { data: cart, isLoading: cartLoading } = useFetchCartQuery(undefined, {
-    refetchOnMountOrArgChange: true,
-  });
+  const {
+    data: cart,
+    isLoading: cartLoading,
+    isError: cartFailed,
+    refetch: refetchCart,
+  } = useFetchCartQuery(undefined, { refetchOnMountOrArgChange: true });
   const { data: savedAddress, isLoading: addressLoading } =
     useFetchAddressQuery();
   const [createPaymentIntent, { data: checkout, error }] =
@@ -78,6 +82,14 @@ export default function CheckoutPage() {
       },
     };
   }, [clientSecret, palette]);
+
+  if (cartFailed && !cart)
+    return (
+      <LoadError
+        message="Your cart didn't load"
+        onRetry={refetchCart}
+      />
+    );
 
   if (!cartLoading && !hasItems)
     return (

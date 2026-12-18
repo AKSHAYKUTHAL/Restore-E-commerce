@@ -3,24 +3,11 @@ import { getErrorMessage } from "./getErrorMessage";
 export type Problem = {
   message: string;
   // Where the customer can sort it out
-  link?: { label: string; to: string; state?: unknown };
+  link?: { label: string; to: string };
 };
 
 /** Turns an error into something the customer can act on. */
 export function toProblem(error: unknown, fallback: string): Problem {
-  const signedOut =
-    !!error &&
-    typeof error === "object" &&
-    "status" in error &&
-    error.status === 401;
-
-  if (signedOut)
-    return {
-      message: "You've been signed out. Sign in to finish your order.",
-      // The sign-in page returns here afterwards
-      link: { label: "Sign in", to: "/login", state: { from: "/checkout" } },
-    };
-
   return { message: getErrorMessage(error, fallback) };
 }
 

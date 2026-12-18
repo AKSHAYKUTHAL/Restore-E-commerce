@@ -28,7 +28,8 @@ export default function InventoryPage() {
   const dispatch = useAppDispatch();
   const [editMode, setEditMode] = useState(false);
   const [selectedProduct, setSelectedProduct] = useState<IProduct | null>(null);
-  const [deleteProduct] = useDeleteProductMutation();
+  const [deleteProduct, { isLoading: isDeleting }] =
+    useDeleteProductMutation();
 
   const handleSelectProduct = (product: IProduct) => {
     setSelectedProduct(product);
@@ -131,6 +132,7 @@ export default function InventoryPage() {
                     />
                     <Button
                       onClick={() => handleDeleteProduct(product.id)}
+                      disabled={isDeleting}
                       startIcon={<Delete />}
                       color="error"
                     />

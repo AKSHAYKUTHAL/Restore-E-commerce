@@ -10,6 +10,7 @@ import CartPage from "../../features/cart/CartPage";
 import CheckoutPage from "../../features/checkout/CheckoutPage";
 import LoginForm from "../../features/account/LoginForm";
 import RegisterForm from "../../features/account/RegisterForm";
+import GuestOnly from "./GuestOnly";
 import RequiredAuth from "./RequiredAuth";
 import CheckoutSuccess from "../../features/checkout/checkoutSuccess";
 import OrdersPage from "../../features/orders/OrdersPage";
@@ -39,8 +40,13 @@ export const router = createBrowserRouter([
       { path: "contacts", element: <ContactsPage /> },
       { path: "cart", element: <CartPage /> },
 
-      { path: "login", element: <LoginForm /> },
-      { path: "register", element: <RegisterForm /> },
+      {
+        element: <GuestOnly />,
+        children: [
+          { path: "login", element: <LoginForm /> },
+          { path: "register", element: <RegisterForm /> },
+        ],
+      },
 
       { path: "server-error", element: <ServerError /> },
       { path: "not-found", element: <NotFound /> },
