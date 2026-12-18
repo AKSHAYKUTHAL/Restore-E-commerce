@@ -317,6 +317,32 @@ img {
   }
 }
 
+/* ---------- Order confirmed ---------- */
+.confirmed circle {
+  fill: var(--jacket);
+  transform-origin: center;
+  animation: pop 0.5s var(--ease) both;
+}
+.confirmed path {
+  fill: none;
+  stroke: var(--night);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  animation: draw 0.45s 0.3s ease-out both;
+}
+@keyframes pop {
+  from {
+    transform: scale(0);
+  }
+}
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -1,4 +1,4 @@
-import { createTheme } from "@mui/material";
+import { alpha, createTheme } from "@mui/material";
 
 // Taken from the photography: alpine sky, snow, and the rider's yellow jacket
 const night = "#071631";
@@ -44,6 +44,18 @@ export const createAppTheme = (darkMode: boolean) =>
       button: { textTransform: "none", fontWeight: 700 },
     },
     components: {
+      MuiAlert: {
+        styleOverrides: {
+          root: ({ theme, ownerState }) => ({
+            alignItems: "center",
+            color: theme.palette.text.primary,
+            backgroundColor: alpha(
+              theme.palette[ownerState.severity ?? "success"].main,
+              0.16,
+            ),
+          }),
+        },
+      },
       MuiPaper: { styleOverrides: { root: { backgroundImage: "none" } } },
       MuiButton: {
         defaultProps: { disableElevation: true },

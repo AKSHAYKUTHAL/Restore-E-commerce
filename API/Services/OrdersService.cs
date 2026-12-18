@@ -122,11 +122,20 @@ public class OrdersService(
         if (order?.OrderStatus == OrderStatus.Pending)
             await ReleaseStock(order);
 
-        if (cart.Items.Any(x => x.Product.QuantityInStock < x.Quantity))
+        var shortages = cart
+            .Items.Where(x => x.Product.QuantityInStock < x.Quantity)
+            .Select(x =>
+                x.Product.QuantityInStock <= 0
+                    ? $"{x.Product.Name} is out of stock."
+                    : $"We only have {x.Product.QuantityInStock} of {x.Product.Name}."
+            )
+            .ToList();
+
+        if (shortages.Count > 0)
         {
             // Nothing has been saved, so drop the in-memory stock changes
             context.ChangeTracker.Clear();
-            return new(null, "Some items out of stock");
+            return new(null, string.Join(" ", shortages));
         }
 
         var items = cart.Items.Select(CreateOrderItem).ToList();

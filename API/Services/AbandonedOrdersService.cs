@@ -67,7 +67,11 @@ public class AbandonedOrdersService(
             }
             catch (Exception ex)
             {
-                logger.LogError(ex, "Failed to release order for {PaymentIntentId}", paymentIntentId);
+                logger.LogError(
+                    ex,
+                    "Failed to release order for {PaymentIntentId}",
+                    paymentIntentId
+                );
             }
         }
     }

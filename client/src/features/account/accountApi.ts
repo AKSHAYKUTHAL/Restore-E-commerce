@@ -72,20 +72,14 @@ export const accountApi = createApi({
         method: "POST",
         body: address,
       }),
-      onQueryStarted: async (address, { dispatch, queryFulfilled }) => {
-        const pathchResult = dispatch(
-          accountApi.util.updateQueryData(
-            "fetchAddress",
-            undefined,
-            (draft) => {
-              Object.assign(draft, { ...address });
-            },
-          ),
-        );
+      onQueryStarted: async (_, { dispatch, queryFulfilled }) => {
         try {
-          await queryFulfilled;
+          const { data } = await queryFulfilled;
+          // Also works for a first address, when there is nothing cached to change
+          dispatch(
+            accountApi.util.upsertQueryData("fetchAddress", undefined, data),
+          );
         } catch (error) {
-          pathchResult.undo();
           console.log(error);
         }
       },
