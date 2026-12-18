@@ -1,8 +1,6 @@
 using System;
 using API.Data;
 using API.DTOs;
-using API.Entities;
-using API.Entities.OrderAggregate;
 using API.Extensions;
 using API.Services;
 using Microsoft.AspNetCore.Authorization;
@@ -12,8 +10,7 @@ using Microsoft.EntityFrameworkCore;
 namespace API.Controllers;
 
 [Authorize]
-public class OrdersController(StoreContext context, DiscountService discountService)
-    : BaseApiController
+public class OrdersController(StoreContext context, OrdersService ordersService) : BaseApiController
 {
     [HttpGet]
     public async Task<ActionResult<List<OrderDto>>> GetOrders()
@@ -41,93 +38,17 @@ public class OrdersController(StoreContext context, DiscountService discountServ
     }
 
     [HttpPost]
-    public async Task<ActionResult<Order>> CreateOrder(CreateOrderDto orderDto)
+    public async Task<ActionResult<OrderDto>> CreateOrder(CreateOrderDto orderDto)
     {
-        var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
-
-        if (cart == null || cart.Items.Count == 0 || string.IsNullOrEmpty(cart.PaymentIntentId))
-            return BadRequest("Cart is empty or not found");
-
-        var items = CreateOrderItems(cart.Items);
-        if (items == null)
-            return BadRequest("Some items out of stock");
-
-        var subtotal = items.Sum(x => x.Price * x.Quantity);
-        var deliveryFee = CalculateDeliveryFee(subtotal);
-        long discount = 0;
-
-        if (cart.Coupon != null)
-        {
-            discount = await discountService.CalculateDiscountFromAmount(cart.Coupon, subtotal);
-        }
-
-        // var total = subtotal - discount + deliveryFee;
-        var order = await context
-            .Orders.Include(x => x.OrderItems)
-            .FirstOrDefaultAsync(x => x.PaymentIntentId == cart.PaymentIntentId);
+        var (order, error) = await ordersService.PlaceOrder(
+            Request.Cookies["cartId"],
+            User.GetUsername(),
+            orderDto
+        );
 
         if (order == null)
-        {
-            order = new Order
-            {
-                OrderItems = items,
-                BuyerEmail = User.GetUsername(),
-                ShippingAddress = orderDto.ShippingAddress,
-                DeliveryFee = deliveryFee,
-                Subtotal = subtotal,
-                Discount = discount,
-                PaymentSummary = orderDto.PaymentSummary,
-                PaymentIntentId = cart.PaymentIntentId,
-            };
-
-            context.Orders.Add(order);
-        }
-        else
-        {
-            order.OrderItems = items;
-            order.Subtotal = subtotal;
-            order.DeliveryFee = deliveryFee;
-            order.Discount = discount;
-        }
-
-        var result = await context.SaveChangesAsync() > 0;
-
-        if (!result)
-            return BadRequest("Problem creating order");
+            return BadRequest(error);
 
         return CreatedAtAction(nameof(GetOrderDetails), new { id = order.Id }, order.ToDto());
-    }
-
-    private static long CalculateDeliveryFee(long subtotal)
-    {
-        return subtotal > 10000 ? 0 : 500;
-    }
-
-    private static List<OrderItem>? CreateOrderItems(List<CartItem> items)
-    {
-        var orderItems = new List<OrderItem>();
-
-        foreach (var item in items)
-        {
-            if (item.Product.QuantityInStock < item.Quantity)
-                return null;
-
-            var orderItem = new OrderItem
-            {
-                ItemOrdered = new ProductItemOrdered
-                {
-                    ProductId = item.ProductId,
-                    PictureUrl = item.Product.PictureUrl,
-                    Name = item.Product.Name,
-                },
-                Price = item.Product.Price,
-                Quantity = item.Quantity,
-            };
-            orderItems.Add(orderItem);
-
-            item.Product.QuantityInStock -= item.Quantity;
-        }
-
-        return orderItems;
     }
 }
