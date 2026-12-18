@@ -1,4 +1,5 @@
 import type { Item } from "../../app/models/cart";
+import { getShortItems } from "../stock";
 import {
   useClearCartMutation,
   useFetchCartQuery,
@@ -29,9 +30,7 @@ export const useCart = () => {
   // Never discount more than the subtotal (same clamp as the API)
   discount = Math.min(discount, subtotal);
 
-  // Stock can drop after an item was added, for example when someone else buys it
-  const exceedsStock =
-    cart?.items.some((item) => item.quantity > item.quantityInStock) ?? false;
+  const exceedsStock = getShortItems(cart?.items).length > 0;
 
   const total = subtotal - discount + deliveryFee;
 

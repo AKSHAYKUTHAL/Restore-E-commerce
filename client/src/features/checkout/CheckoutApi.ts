@@ -14,6 +14,7 @@ export const checkoutApi = createApi({
           method: "POST",
         };
       },
+      extraOptions: { hideErrorPopup: true },
       onQueryStarted: async (_, { dispatch, queryFulfilled }) => {
         try {
           const { data } = await queryFulfilled;

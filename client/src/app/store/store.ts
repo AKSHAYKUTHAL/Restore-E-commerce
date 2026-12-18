@@ -3,6 +3,7 @@ import { counterSlice } from "../../features/contact/counterReducer";
 import { useDispatch, useSelector } from "react-redux";
 import { catalogApi } from "../../features/catalog/catalogApi";
 import { uiSlice } from "../layout/uiSlice";
+import { stockSyncMiddleware } from "./stockSync";
 import { errorApi } from "../../features/about/errorApi";
 import { cartApi } from "../../features/cart/cartApi";
 import { catalogSlice } from "../../features/catalog/catalogSlice";
@@ -33,6 +34,7 @@ export const store = configureStore({
       checkoutApi.middleware,
       orderApi.middleware,
       adminApi.middleware,
+      stockSyncMiddleware,
     ),
 });
 

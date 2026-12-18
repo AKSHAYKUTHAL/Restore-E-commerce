@@ -1,4 +1,18 @@
+import type { Item } from "../app/models/cart";
+
 const LOW_STOCK = 10;
+
+/** Cart items that ask for more than is left, for example after someone else bought some. */
+export const getShortItems = (items: Item[] = []) =>
+  items.filter((item) => item.quantity > item.quantityInStock);
+
+/** The stock problem of one cart item, if it has one. */
+export function getShortage({ quantity, quantityInStock }: Item) {
+  if (quantity <= quantityInStock) return undefined;
+  return quantityInStock <= 0
+    ? "Out of stock"
+    : `Only ${quantityInStock} left`;
+}
 
 /** How much is left, with the theme colour that goes with it. */
 export function getStockStatus(stock: number) {

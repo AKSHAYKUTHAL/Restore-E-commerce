@@ -1,150 +1,162 @@
-import {
-  Box,
-  Button,
-  Container,
-  Divider,
-  Paper,
-  Typography,
-} from "@mui/material";
-import {
-  currencyFormat,
-  formatAddressString,
-  formatPaymentString,
-} from "../../lib/util";
+import { Box, Button, Grid2, Paper, Typography } from "@mui/material";
+import { format } from "date-fns";
 import { Link, useLocation } from "react-router-dom";
 import type { IOrder } from "../../app/models/order";
+import OrderLine from "../../app/shared/components/OrderLine";
+import OrderTotals from "../../app/shared/components/OrderTotals";
+import { formatAddressString, formatPaymentString } from "../../lib/util";
 
 export default function CheckoutSuccess() {
-  const { state } = useLocation();
-  const order = state as IOrder | null;
+  const order = useLocation().state as IOrder | null;
 
-  if (!order) return <Typography>Problem accessing the order</Typography>;
-
-  return (
-    <Container maxWidth="md">
+  if (!order)
+    return (
       <>
         <Typography
-          variant="h4"
-          gutterBottom
-          fontWeight="bold"
+          variant="h2"
+          component="h1"
         >
-          Thanks for your fake order!
+          Looking for an order?
+        </Typography>
+        <Button
+          component={Link}
+          to="/orders"
+          variant="contained"
+          size="large"
+          sx={{ mt: 4 }}
+        >
+          See your orders
+        </Button>
+      </>
+    );
+
+  const details = [
+    { label: "Order", value: `#${order.id}` },
+    { label: "Placed", value: format(order.orderDate, "d MMM yyyy") },
+    { label: "Paid with", value: formatPaymentString(order.paymentSummary) },
+    {
+      label: "Deliver to",
+      value: formatAddressString(order.shippingAddress),
+    },
+  ];
+
+  return (
+    <Grid2
+      container
+      spacing={{ xs: 4, md: 8 }}
+      alignItems="center"
+    >
+      <Grid2 size={{ xs: 12, md: 6 }}>
+        <svg
+          className="confirmed"
+          viewBox="0 0 72 72"
+          width="88"
+          height="88"
+          aria-hidden
+        >
+          <circle
+            cx="36"
+            cy="36"
+            r="36"
+          />
+          <path
+            d="M21 37.5 32 48.5 52 26"
+            pathLength="1"
+          />
+        </svg>
+        <Typography
+          variant="h2"
+          component="h1"
+          sx={{ mt: 3 }}
+        >
+          Order confirmed
         </Typography>
         <Typography
-          variant="body1"
-          color="textSecondary"
-          gutterBottom
+          sx={{ mt: 2, fontSize: "1.15rem" }}
+          color="text.secondary"
         >
-          Your order <strong>#{order.id}</strong> will never be processed as
-          this is a fake shop.
+          Thanks, {order.shippingAddress.name}. Your payment went through.
         </Typography>
 
-        <Paper
-          elevation={1}
+        <Box
+          component="dl"
           sx={{
-            p: 2,
-            mb: 2,
-            display: "flex",
-            flexDirection: "column",
-            gap: 2,
+            display: "grid",
+            gridTemplateColumns: "auto 1fr",
+            gap: "10px 28px",
+            my: 4,
+            "& dt": { color: "text.secondary" },
+            "& dd": { m: 0, fontWeight: 600 },
           }}
         >
-          <Box
-            display="flex"
-            justifyContent="space-between"
-          >
-            <Typography
-              variant="body2"
-              color="textSecondary"
+          {details.map(({ label, value }) => (
+            <Box
+              key={label}
+              sx={{ display: "contents" }}
             >
-              Order date
-            </Typography>
-            <Typography
-              variant="body2"
-              fontWeight="bold"
-            >
-              {order.orderDate}
-            </Typography>
-          </Box>
-          <Divider />
-          <Box
-            display="flex"
-            justifyContent="space-between"
-          >
-            <Typography
-              variant="body2"
-              color="textSecondary"
-            >
-              Payment method
-            </Typography>
-            <Typography
-              variant="body2"
-              fontWeight="bold"
-            >
-              {formatPaymentString(order.paymentSummary)}
-            </Typography>
-          </Box>
-          <Divider />
-          <Box
-            display="flex"
-            justifyContent="space-between"
-          >
-            <Typography
-              variant="body2"
-              color="textSecondary"
-            >
-              Shipping address
-            </Typography>
-            <Typography
-              variant="body2"
-              fontWeight="bold"
-            >
-              {formatAddressString(order.shippingAddress)}
-            </Typography>
-          </Box>
-          <Divider />
-          <Box
-            display="flex"
-            justifyContent="space-between"
-          >
-            <Typography
-              variant="body2"
-              color="textSecondary"
-            >
-              Amount
-            </Typography>
-            <Typography
-              variant="body2"
-              fontWeight="bold"
-            >
-              {currencyFormat(order.total)}
-            </Typography>
-          </Box>
-        </Paper>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </Box>
+          ))}
+        </Box>
 
-        <Box
-          display="flex"
-          justifyContent="flex-start"
-          gap={2}
-        >
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5 }}>
           <Button
-            variant="contained"
-            color="primary"
             component={Link}
             to={`/orders/${order.id}`}
+            variant="contained"
+            size="large"
           >
-            View your order
+            View order
           </Button>
           <Button
             component={Link}
             to="/catalog"
-            variant="outlined"
-            color="primary"
+            color="inherit"
+            size="large"
           >
             Continue shopping
           </Button>
         </Box>
-      </>
-    </Container>
+        <Typography
+          variant="body2"
+          color="text.secondary"
+          sx={{ mt: 3 }}
+        >
+          Re-Store is a demo shop, so nothing will be delivered.
+        </Typography>
+      </Grid2>
+
+      <Grid2 size={{ xs: 12, md: 6 }}>
+        <Paper
+          elevation={0}
+          sx={{ p: 3, borderRadius: 3 }}
+        >
+          <Typography
+            variant="h5"
+            component="h2"
+          >
+            What you ordered
+          </Typography>
+          <Box
+            component="ul"
+            sx={{ listStyle: "none", p: 0, my: 2 }}
+          >
+            {order.orderItems.map((item) => (
+              <OrderLine
+                key={item.productId}
+                item={item}
+              />
+            ))}
+          </Box>
+          <OrderTotals
+            subtotal={order.subtotal}
+            discount={order.discount}
+            deliveryFee={order.deliveryFee}
+            total={order.total}
+          />
+        </Paper>
+      </Grid2>
+    </Grid2>
   );
 }

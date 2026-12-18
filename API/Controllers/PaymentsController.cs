@@ -22,8 +22,8 @@ public class PaymentsController(
     {
         var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
 
-        if (cart == null)
-            return BadRequest("Problem with the cart");
+        if (cart == null || cart.Items.Count == 0)
+            return BadRequest("Your cart is empty");
 
         var intent = await paymentsService.CreateOrUpdatePaymentIntent(cart);
 

@@ -17,13 +17,24 @@ export function filterEmptyValues(values: object) {
   );
 }
 
-export const formatAddressString = (address: IShippingAddress) => {
-  return `${address?.name}, ${address?.line1}, ${address?.city}, ${address?.state}, 
-            ${address?.postal_code}, ${address?.country}`;
-};
+export const formatAddressString = (address: IShippingAddress) =>
+  [
+    address.name,
+    address.line1,
+    address.line2,
+    address.city,
+    address.state,
+    address.postal_code,
+    address.country,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
 export const formatPaymentString = (card: IPaymentSummary) => {
-  return `${card?.brand?.toUpperCase()}, **** **** **** ${card?.last4}, 
-            Exp: ${card?.exp_month}/${card?.exp_year}`;
+  const brand = card.brand.charAt(0).toUpperCase() + card.brand.slice(1);
+  // Saved as a number, which drops leading zeros: 5 stands for 0005
+  const last4 = String(card.last4).padStart(4, "0");
+  return `${brand} ending ${last4}, expires ${card.exp_month}/${card.exp_year}`;
 };
 
 export function handleApiError<T extends FieldValues>(

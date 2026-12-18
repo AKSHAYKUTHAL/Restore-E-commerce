@@ -118,6 +118,7 @@ export const cartApi = createApi({
         url: `cart/${promoCode}`,
         method: "POST",
       }),
+      extraOptions: { hideErrorPopup: true },
       onQueryStarted: async (_, { dispatch, queryFulfilled }) => {
         try {
           const { data: updateCart } = await queryFulfilled;

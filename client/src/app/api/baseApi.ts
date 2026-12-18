@@ -7,6 +7,9 @@ import { startLoading, stopLoading } from "../layout/uiSlice";
 import { toast } from "react-toastify";
 import { router } from "../routes/Routes";
 
+// For requests whose errors are already explained on the page
+type ExtraOptions = { hideErrorPopup?: boolean };
+
 type ErrorResponse = string | { title: string } | { errors: string[] };
 
 const customBaseQuery = fetchBaseQuery({
@@ -19,7 +22,7 @@ const sleep = () => new Promise((resolve) => setTimeout(resolve, 500));
 export const baseQueryWithErrorHandling = async (
   args: string | FetchArgs,
   api: BaseQueryApi,
-  extraOptions: object,
+  extraOptions: ExtraOptions,
 ) => {
   api.dispatch(startLoading());
 
@@ -39,7 +42,8 @@ export const baseQueryWithErrorHandling = async (
     switch (originalStatus) {
       case 400:
         if (typeof responseData === "string") {
-          toast.error(responseData);
+          // Requests without extra options pass undefined here
+          if (!extraOptions?.hideErrorPopup) toast.error(responseData);
         } else if ("errors" in responseData) {
           throw Object.values(responseData.errors).flat().join(", ");
         } else {
