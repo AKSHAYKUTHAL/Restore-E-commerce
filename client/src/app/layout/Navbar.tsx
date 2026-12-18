@@ -1,135 +1,207 @@
-import { DarkMode, LightMode, ShoppingCart } from "@mui/icons-material";
 import {
+  Close,
+  DarkModeOutlined,
+  LightModeOutlined,
+  Menu as MenuIcon,
+  ShoppingBagOutlined,
+} from "@mui/icons-material";
+import {
+  alpha,
   AppBar,
   Badge,
   Box,
+  Button,
+  Drawer,
   IconButton,
   LinearProgress,
-  List,
-  ListItem,
+  Stack,
   Toolbar,
-  Typography,
+  useScrollTrigger,
 } from "@mui/material";
-import { Link, NavLink } from "react-router-dom";
-import { useAppDispatch, useAppSelector } from "../store/store";
-import { setDarkMode } from "./uiSlice";
-import { useFetchCartQuery } from "../../features/cart/cartApi";
-import UserMenu from "./UserMenu";
+import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { useUserInfoQuery } from "../../features/account/accountApi";
+import { useFetchCartQuery } from "../../features/cart/cartApi";
+import { categories } from "../../lib/categories";
+import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
+import { useAppDispatch, useAppSelector } from "../store/store";
+import { setCartOpen, setDarkMode } from "./uiSlice";
+import UserMenu from "./UserMenu";
 
-const midLinks = [
-  { title: "catalog", path: "/catalog" },
-  { title: "about", path: "/about" },
-  { title: "contacts", path: "/contacts" },
+const shopLinks = [
+  { title: "Shop all", type: undefined },
+  ...categories.map(({ name }) => ({ title: name, type: name })),
 ];
-
-const rightLinks = [
-  { title: "login", path: "/login" },
-  { title: "register", path: "/register" },
-];
-
-const navStyles = {
-  color: "inherit",
-  typography: "h6",
-  textDecoration: "None",
-  "&:hover": {
-    color: "grey.500",
-  },
-  "&.active": {
-    color: "#baecf9",
-  },
-};
 
 export default function Navbar() {
   const { data: user } = useUserInfoQuery();
-
-  const { isLoading, darkMode } = useAppSelector((state) => state.ui);
-  const dispatch = useAppDispatch();
   const { data: cart } = useFetchCartQuery();
+  const { pendingRequests, darkMode } = useAppSelector((state) => state.ui);
+  const dispatch = useAppDispatch();
+  const openCategory = useOpenCategory();
+  const { pathname } = useLocation();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 40 });
 
+  const overHero = pathname === "/" && !scrolled;
   const itemCount =
-    cart?.items.reduce((sum, item) => sum + item.quantity, 0) || 0;
+    cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 
   return (
-    <AppBar position="fixed">
-      <Toolbar
-        sx={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-        }}
-      >
-        <Box
-          display="flex"
-          alignItems="center"
+    <AppBar
+      position="fixed"
+      elevation={0}
+      sx={(theme) => ({
+        color: overHero ? "#fff" : "text.primary",
+        background: overHero
+          ? "transparent"
+          : alpha(theme.palette.background.default, 0.82),
+        backdropFilter: overHero ? "none" : "blur(16px)",
+        transition: "background-color .3s, color .3s",
+      })}
+    >
+      <Toolbar sx={{ px: "var(--gutter) !important", gap: 1 }}>
+        <IconButton
+          color="inherit"
+          aria-label="Open menu"
+          onClick={() => setMenuOpen(true)}
+          sx={{ display: { md: "none" }, ml: -1 }}
         >
-          <Typography
-            component={NavLink}
-            sx={navStyles}
-            to="/"
-            variant="h6"
-          >
-            RE-STORE
-          </Typography>
-          <IconButton onClick={() => dispatch(setDarkMode())}>
-            {darkMode ? <DarkMode /> : <LightMode sx={{ color: "yellow" }} />}
-          </IconButton>
+          <MenuIcon />
+        </IconButton>
+
+        <Box
+          component={Link}
+          to="/"
+          viewTransition
+          sx={{
+            color: "inherit",
+            textDecoration: "none",
+            fontSize: "1.35rem",
+            fontWeight: 900,
+            fontStretch: "125%",
+            letterSpacing: "-0.04em",
+            mr: { md: 4 },
+          }}
+        >
+          Re-Store
         </Box>
 
-        <List sx={{ display: "flex" }}>
-          {midLinks.map(({ title, path }) => (
-            <ListItem
-              component={NavLink}
-              to={path}
-              key={path}
-              sx={navStyles}
+        <Box
+          component="nav"
+          aria-label="Shop"
+          sx={{ display: { xs: "none", md: "flex" }, gap: 0.5 }}
+        >
+          {shopLinks.map(({ title, type }) => (
+            <Button
+              key={title}
+              component={Link}
+              to="/catalog"
+              viewTransition
+              color="inherit"
+              onClick={() => openCategory(type)}
+              sx={{ px: 1.75, fontWeight: 600 }}
             >
-              {title.toUpperCase()}
-            </ListItem>
+              {title}
+            </Button>
           ))}
-        </List>
+        </Box>
 
-        <Box
-          display="flex"
-          alignItems="center"
+        <Box sx={{ flexGrow: 1 }} />
+
+        <IconButton
+          color="inherit"
+          aria-label={darkMode ? "Use light theme" : "Use dark theme"}
+          onClick={() => dispatch(setDarkMode())}
         >
-          <IconButton
-            component={Link}
-            to="/cart"
-            size="large"
-            sx={{ color: "inherit" }}
-          >
-            <Badge
-              badgeContent={itemCount}
-              color="secondary"
-            >
-              <ShoppingCart />
-            </Badge>
-          </IconButton>
+          {darkMode ? <LightModeOutlined /> : <DarkModeOutlined />}
+        </IconButton>
 
-          {user ? (
-            <UserMenu user={user} />
-          ) : (
-            <List sx={{ display: "flex" }}>
-              {rightLinks.map(({ title, path }) => (
-                <ListItem
-                  component={NavLink}
-                  to={path}
-                  key={path}
-                  sx={navStyles}
-                >
-                  {title.toUpperCase()}
-                </ListItem>
-              ))}
-            </List>
-          )}
-        </Box>
+        {user ? (
+          <UserMenu user={user} />
+        ) : (
+          <Button
+            component={Link}
+            to="/login"
+            color="inherit"
+            sx={{ px: 1.75, fontWeight: 600, whiteSpace: "nowrap" }}
+          >
+            Sign in
+          </Button>
+        )}
+
+        <IconButton
+          color="inherit"
+          aria-label={`Open cart, ${itemCount} items`}
+          onClick={() => dispatch(setCartOpen(true))}
+          data-cart-target
+        >
+          <Badge
+            badgeContent={itemCount}
+            sx={{
+              "& .MuiBadge-badge": {
+                bgcolor: "var(--jacket)",
+                color: "var(--night)",
+                fontWeight: 800,
+              },
+            }}
+          >
+            <ShoppingBagOutlined />
+          </Badge>
+        </IconButton>
       </Toolbar>
-      {isLoading && (
-        <Box sx={{ width: "100%" }}>
-          <LinearProgress color="secondary" />
-        </Box>
+
+      {pendingRequests > 0 && (
+        <LinearProgress
+          aria-label="Loading"
+          sx={{
+            position: "absolute",
+            inset: "auto 0 0",
+            height: 2,
+            bgcolor: "transparent",
+            "& .MuiLinearProgress-bar": { bgcolor: "var(--jacket)" },
+          }}
+        />
       )}
+
+      <Drawer
+        open={menuOpen}
+        onClose={() => setMenuOpen(false)}
+        slotProps={{ paper: { sx: { width: "100%", p: 2.5 } } }}
+      >
+        <IconButton
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+          sx={{ alignSelf: "flex-start", ml: -1 }}
+        >
+          <Close />
+        </IconButton>
+        <Stack
+          component="nav"
+          aria-label="Shop"
+          sx={{ mt: 4 }}
+        >
+          {shopLinks.map(({ title, type }) => (
+            <Box
+              key={title}
+              component={Link}
+              to="/catalog"
+              onClick={() => {
+                openCategory(type);
+                setMenuOpen(false);
+              }}
+              sx={{
+                color: "text.primary",
+                textDecoration: "none",
+                typography: "h3",
+                py: 1.5,
+              }}
+            >
+              {title}
+            </Box>
+          ))}
+        </Stack>
+      </Drawer>
     </AppBar>
   );
 }

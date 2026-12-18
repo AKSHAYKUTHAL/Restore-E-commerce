@@ -1,54 +1,173 @@
-import { Grid2, Typography } from "@mui/material";
-import ProductList from "./ProductList";
-import { useFetchFiltersQuery, useFetchProductsQuery } from "./catalogApi";
-import Filters from "./Filters";
-import { useAppDispatch, useAppSelector } from "../../app/store/store";
+import { Close, Tune } from "@mui/icons-material";
+import {
+  Box,
+  Button,
+  Drawer,
+  IconButton,
+  MenuItem,
+  Select,
+  Typography,
+} from "@mui/material";
+import { useState } from "react";
 import AppPagination from "../../app/shared/components/AppPagination";
-import { setPageNumber } from "./catalogSlice";
+import { useAppDispatch, useAppSelector } from "../../app/store/store";
+import { useFetchFiltersQuery, useFetchProductsQuery } from "./catalogApi";
+import { resetParams, setOrderBy, setPageNumber } from "./catalogSlice";
+import Filters from "./Filters";
+import ProductList from "./ProductList";
+
+const sortOptions = [
+  { value: "name", label: "Alphabetical" },
+  { value: "priceDesc", label: "Price: high to low" },
+  { value: "price", label: "Price: low to high" },
+];
 
 export default function Catalog() {
   const productParams = useAppSelector((state) => state.catalog);
-  const { data, isLoading } = useFetchProductsQuery(productParams);
-  const { data: filtersData, isLoading: filtersLoading } =
-    useFetchFiltersQuery();
+  const { data, isFetching, isError, refetch } =
+    useFetchProductsQuery(productParams);
+  const { data: filtersData } = useFetchFiltersQuery();
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const dispatch = useAppDispatch();
 
-  if (isLoading || !data || filtersLoading || !filtersData)
-    return <div>Loading......</div>;
+  const { types, orderBy } = productParams;
+  const title = types.length === 1 ? types[0] : "All gear";
+  const filters = filtersData && <Filters filtersData={filtersData} />;
+
+  const renderProducts = () => {
+    if (isError && !data)
+      return (
+        <>
+          <Typography variant="h5">The gear didn't load</Typography>
+          <Button
+            variant="contained"
+            onClick={refetch}
+            sx={{ mt: 2 }}
+          >
+            Try again
+          </Button>
+        </>
+      );
+
+    if (data?.items.length === 0)
+      return (
+        <>
+          <Typography variant="h5">Nothing matches those filters</Typography>
+          <Button
+            variant="contained"
+            onClick={() => dispatch(resetParams())}
+            sx={{ mt: 2 }}
+          >
+            Show all gear
+          </Button>
+        </>
+      );
+
+    return (
+      <Box
+        sx={{ opacity: data && isFetching ? 0.5 : 1, transition: "opacity .2s" }}
+      >
+        <ProductList products={data?.items} />
+        {data && data.pagination.totalPages > 1 && (
+          <AppPagination
+            metadata={data.pagination}
+            onPageChange={(page) => {
+              dispatch(setPageNumber(page));
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }}
+          />
+        )}
+      </Box>
+    );
+  };
 
   return (
-    <Grid2
-      container
-      spacing={4}
-    >
-      <Grid2 size={3}>
-        <Filters filtersData={filtersData} />
-      </Grid2>
-      <Grid2 size={9}>
-        {data.items && data.items.length > 0 ? (
-          <>
-            <AppPagination
-              metadata={data.pagination}
-              onPageChange={(page: number) => {
-                dispatch(setPageNumber(page));
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            />
-            <ProductList products={data.items} />
-            <AppPagination
-              metadata={data.pagination}
-              onPageChange={(page: number) => {
-                dispatch(setPageNumber(page));
-                window.scrollTo({ top: 0, behavior: "smooth" });
-              }}
-            />
-          </>
-        ) : (
-          <Typography variant="h5">
-            There are no results for this filter
-          </Typography>
-        )}
-      </Grid2>
-    </Grid2>
+    <>
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "end",
+          gap: 2,
+          mb: { xs: 3, md: 5 },
+        }}
+      >
+        <Typography
+          variant="h2"
+          component="h1"
+          sx={{ flexGrow: 1, width: { xs: "100%", md: "auto" } }}
+        >
+          {title}
+        </Typography>
+        <Button
+          color="inherit"
+          variant="outlined"
+          startIcon={<Tune />}
+          onClick={() => setFiltersOpen(true)}
+          sx={{ display: { md: "none" }, height: 44 }}
+        >
+          Filters
+        </Button>
+        <Select
+          value={orderBy}
+          onChange={(e) => dispatch(setOrderBy(e.target.value))}
+          inputProps={{ "aria-label": "Sort by" }}
+          sx={{ height: 44, borderRadius: 999, minWidth: 190 }}
+        >
+          {sortOptions.map(({ value, label }) => (
+            <MenuItem
+              key={value}
+              value={value}
+            >
+              {label}
+            </MenuItem>
+          ))}
+        </Select>
+      </Box>
+
+      <Box sx={{ display: "flex", gap: 6 }}>
+        <Box
+          component="aside"
+          aria-label="Filters"
+          sx={{
+            display: { xs: "none", md: "block" },
+            width: 250,
+            flexShrink: 0,
+            position: "sticky",
+            top: 100,
+            alignSelf: "flex-start",
+          }}
+        >
+          {filters}
+        </Box>
+        <Box sx={{ flexGrow: 1, minWidth: 0 }}>{renderProducts()}</Box>
+      </Box>
+
+      <Drawer
+        anchor="bottom"
+        open={filtersOpen}
+        onClose={() => setFiltersOpen(false)}
+        slotProps={{ paper: { sx: { p: 3, borderRadius: "24px 24px 0 0" } } }}
+      >
+        <IconButton
+          aria-label="Close filters"
+          onClick={() => setFiltersOpen(false)}
+          sx={{ alignSelf: "flex-end", mb: 1 }}
+        >
+          <Close />
+        </IconButton>
+        {filters}
+        <Button
+          variant="contained"
+          size="large"
+          onClick={() => setFiltersOpen(false)}
+          sx={{ mt: 3 }}
+        >
+          {data
+            ? `Show ${data.pagination.totalCount} products`
+            : "Show products"}
+        </Button>
+      </Drawer>
+    </>
   );
 }

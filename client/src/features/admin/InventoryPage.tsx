@@ -13,6 +13,7 @@ import {
 import { useAppDispatch, useAppSelector } from "../../app/store/store";
 import { useFetchProductsQuery } from "../catalog/catalogApi";
 import { currencyFormat } from "../../lib/util";
+import StockLabel from "../../app/shared/components/StockLabel";
 import AppPagination from "../../app/shared/components/AppPagination";
 import { setPageNumber } from "../catalog/catalogSlice";
 import type { IProduct } from "../../app/models/product";
@@ -121,7 +122,7 @@ export default function InventoryPage() {
                   <TableCell align="center">{product.type}</TableCell>
                   <TableCell align="center">{product.brand}</TableCell>
                   <TableCell align="center">
-                    {product.quantityInStock}
+                    <StockLabel stock={product.quantityInStock} />
                   </TableCell>
                   <TableCell align="right">
                     <Button

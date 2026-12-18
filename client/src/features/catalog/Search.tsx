@@ -1,40 +1,52 @@
-import { debounce, TextField } from "@mui/material";
-import { useAppSelector } from "../../app/store/store";
-import { useDispatch } from "react-redux";
-import { setSearchTerm } from "./catalogSlice";
+import { Search as SearchIcon } from "@mui/icons-material";
+import { debounce, InputAdornment, TextField } from "@mui/material";
 import { useEffect, useMemo, useState } from "react";
+import { useAppDispatch, useAppSelector } from "../../app/store/store";
+import { setSearchTerm } from "./catalogSlice";
 
 export default function Search() {
-  const { searchTerm } = useAppSelector((state) => state.catalog);
-  const dispatch = useDispatch();
+  const searchTerm = useAppSelector((state) => state.catalog.searchTerm) ?? "";
+  const dispatch = useAppDispatch();
 
   const [term, setTerm] = useState(searchTerm);
+  const [appliedTerm, setAppliedTerm] = useState(searchTerm);
+
+  // The search changed elsewhere, such as "Reset filters": show the new value
+  if (searchTerm !== appliedTerm) {
+    setAppliedTerm(searchTerm);
+    setTerm(searchTerm);
+  }
 
   const debouncedSearch = useMemo(
     () =>
       debounce((value: string) => {
         dispatch(setSearchTerm(value));
-      }, 500),
+      }, 400),
     [dispatch],
   );
 
-  useEffect(() => {
-    return () => {
-      debouncedSearch.clear();
-    };
-  }, [debouncedSearch]);
+  useEffect(() => () => debouncedSearch.clear(), [debouncedSearch]);
 
   return (
     <TextField
-      label="Search Products"
-      variant="outlined"
+      placeholder="Search the gear"
       fullWidth
       type="search"
       value={term}
       onChange={(e) => {
-        const value = e.target.value;
-        setTerm(value);
-        debouncedSearch(value);
+        setTerm(e.target.value);
+        debouncedSearch(e.target.value);
+      }}
+      slotProps={{
+        htmlInput: { "aria-label": "Search the gear" },
+        input: {
+          sx: { borderRadius: 999, bgcolor: "background.paper" },
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon />
+            </InputAdornment>
+          ),
+        },
       }}
     />
   );

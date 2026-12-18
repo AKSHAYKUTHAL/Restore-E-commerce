@@ -1,48 +1,45 @@
-import {
-  Box,
-  Container,
-  createTheme,
-  CssBaseline,
-  ThemeProvider,
-} from "@mui/material";
-import Navbar from "./Navbar";
-import { Outlet, ScrollRestoration } from "react-router-dom";
+import { Box, Container, CssBaseline, ThemeProvider } from "@mui/material";
+import { useMemo } from "react";
+import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
+import CartDrawer from "../../features/cart/CartDrawer";
 import { useAppSelector } from "../store/store";
+import Footer from "./Footer";
+import Navbar from "./Navbar";
+import { createAppTheme } from "./theme";
 
 function App() {
   const { darkMode } = useAppSelector((state) => state.ui);
-
-  const palletType = darkMode ? "dark" : "light";
-  const theme = createTheme({
-    palette: {
-      mode: palletType,
-      background: {
-        default: palletType === "light" ? "#eaeaea" : "#121212",
-      },
-    },
-  });
+  const { pathname } = useLocation();
+  const theme = useMemo(() => createAppTheme(darkMode), [darkMode]);
 
   return (
     <ThemeProvider theme={theme}>
-      <ScrollRestoration />
+      <ScrollRestoration
+        getKey={({ key, pathname }) => (key === "default" ? pathname : key)}
+      />
       <CssBaseline />
       <Navbar />
+      <CartDrawer />
       <Box
-        sx={{
-          minHeight: "100vh",
-          background: darkMode
-            ? "radial-gradient(circle, #1e3aba, #111b27)"
-            : "radial-gradient(circle, #baecf9, #f0f9ff)",
-          py: 6,
-        }}
+        component="main"
+        sx={{ minHeight: "100vh" }}
       >
-        <Container
-          maxWidth="xl"
-          sx={{ mt: 8 }}
-        >
+        {pathname === "/" ? (
           <Outlet />
-        </Container>
+        ) : (
+          <Container
+            maxWidth={false}
+            sx={{
+              px: "var(--gutter) !important",
+              pt: { xs: 12, md: 15 },
+              pb: 10,
+            }}
+          >
+            <Outlet />
+          </Container>
+        )}
       </Box>
+      <Footer />
     </ThemeProvider>
   );
 }

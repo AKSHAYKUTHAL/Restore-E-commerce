@@ -13,14 +13,17 @@ export default function AppPagination({ metadata, onPageChange }: Props) {
   const endItem = Math.min(currentPage * pageSize, totalCount);
   return (
     <Box
-      display="flex"
-      justifyContent="space-between"
-      alignItems="center"
-      marginTop={3}
-      sx={{ mb: 3, mt: 3 }}
+      sx={{
+        display: "flex",
+        flexDirection: { xs: "column", sm: "row" },
+        justifyContent: "space-between",
+        alignItems: "center",
+        gap: 2,
+        my: 4,
+      }}
     >
       <Typography>
-        Displaying {startItem}-{endItem} of {totalCount} items
+        {startItem}–{endItem} of {totalCount}
       </Typography>
       <Pagination
         color="secondary"

@@ -29,16 +29,25 @@ public class CartController(
     [HttpPost]
     public async Task<ActionResult<CartDto>> AddItemToCart(int productId, int quantity)
     {
-        var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
-
-        // return BadRequest("Just testing");
-
-        cart ??= CreateCart();
-
         var product = await context.Products.FindAsync(productId);
 
         if (product == null)
             return BadRequest("Problem adding item to the cart");
+
+        var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);
+
+        var inCart = cart?.Items.FirstOrDefault(x => x.ProductId == productId)?.Quantity ?? 0;
+
+        if (quantity > product.QuantityInStock - inCart)
+        {
+            return BadRequest(
+                product.QuantityInStock <= 0
+                    ? $"{product.Name} is out of stock"
+                    : $"We only have {product.QuantityInStock} of {product.Name}"
+            );
+        }
+
+        cart ??= CreateCart();
 
         cart.AddItem(product, quantity);
 

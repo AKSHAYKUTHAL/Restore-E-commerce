@@ -16,7 +16,8 @@ import {
 } from "../../../features/cart/cartApi";
 
 export default function OrderSummary() {
-  const { cart, subtotal, deliveryFee, discount, total } = useCart();
+  const { cart, subtotal, deliveryFee, discount, total, exceedsStock } =
+    useCart();
   const location = useLocation();
   const [code, setCode] = useState("");
   const [addCoupon, { isLoading: addingCoupon }] = useAddCouponMutation();
@@ -95,6 +96,7 @@ export default function OrderSummary() {
             <Button
               component={Link}
               to="/checkout"
+              disabled={exceedsStock}
               variant="contained"
               color="primary"
               fullWidth
