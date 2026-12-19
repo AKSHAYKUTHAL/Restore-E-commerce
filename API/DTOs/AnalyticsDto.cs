@@ -40,5 +40,6 @@ public record AttentionDto(
     int LowStock,
     int WithoutCost,
     int PaymentMismatches,
-    int FailedPayments
+    int FailedPayments,
+    int ToShip
 );

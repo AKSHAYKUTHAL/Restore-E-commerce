@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261218130456_AddCostPrice";
+    public override string LastMigrationId => "20261219053841_AddOrderFulfilment";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -129,6 +129,13 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<string>("Carrier")
+                    .HasMaxLength(60)
+                    .HasColumnType("nvarchar(60)");
+
+                b.Property<DateTime?>("DeliveredAt")
+                    .HasColumnType("datetime2");
+
                 b.Property<long>("DeliveryFee")
                     .HasColumnType("bigint");
 
@@ -139,14 +146,29 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .HasColumnType("datetime2");
 
                 b.Property<int>("OrderStatus")
+                    .IsConcurrencyToken()
                     .HasColumnType("int");
 
                 b.Property<string>("PaymentIntentId")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<DateTime?>("RefundedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime?>("ShippedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("StockReturned")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bit");
+
                 b.Property<long>("Subtotal")
                     .HasColumnType("bigint");
+
+                b.Property<string>("TrackingNumber")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
 
                 b.HasKey("Id");
 

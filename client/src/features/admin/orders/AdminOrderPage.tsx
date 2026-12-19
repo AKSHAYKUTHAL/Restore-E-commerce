@@ -5,8 +5,10 @@ import LoadError from "../../../app/shared/components/LoadError";
 import { getOrderStatus } from "../../../lib/orderStatus";
 import OrderFacts from "../../orders/OrderFacts";
 import OrderItems from "../../orders/OrderItems";
+import OrderProgress from "../../orders/OrderProgress";
 import OrderStatusChip from "../../orders/OrderStatusChip";
 import { useFetchAdminOrderQuery } from "../adminApi";
+import OrderActions from "./OrderActions";
 
 export default function AdminOrderPage() {
   const { id } = useParams();
@@ -34,7 +36,7 @@ export default function AdminOrderPage() {
       />
     );
 
-  const { order, paymentIntentId } = data;
+  const { order, paymentIntentId, stockReturned } = data;
   const { color, adminNote } = getOrderStatus(order.orderStatus);
 
   // Back to the list as it was filtered, unless this page was opened directly
@@ -72,6 +74,22 @@ export default function AdminOrderPage() {
               {adminNote}
             </Alert>
           )}
+          {order.orderStatus === "Refunded" && (
+            <Alert
+              severity={stockReturned ? "info" : "warning"}
+              sx={{ mt: 3 }}
+            >
+              {stockReturned
+                ? "The customer got their money back, and the items are back in stock."
+                : "The customer got their money back. The items are not back in stock yet."}
+            </Alert>
+          )}
+          <OrderProgress order={order} />
+          <OrderActions
+            // Another order starts without an open dialog
+            key={order.id}
+            data={data}
+          />
           <OrderFacts
             order={order}
             extra={[

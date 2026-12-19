@@ -22,6 +22,11 @@ const getIssues = (data: Attention) =>
       isUrgent: true,
     },
     {
+      count: data.toShip,
+      text: `${plural(data.toShip, "paid order is", "paid orders are")} waiting to be shipped`,
+      to: "/admin/orders?status=PaymentReceived",
+    },
+    {
       count: data.outOfStock,
       text: `${plural(data.outOfStock, "product is", "products are")} out of stock`,
       to: "/admin/products?view=Out",
@@ -73,7 +78,7 @@ export default function NeedsAttention() {
       return (
         <Box sx={{ display: "flex", gap: 1.5 }}>
           <CheckCircleOutline color="success" />
-          <Typography>Stock and payments are all in order.</Typography>
+          <Typography>Stock, payments and orders are all in order.</Typography>
         </Box>
       );
 

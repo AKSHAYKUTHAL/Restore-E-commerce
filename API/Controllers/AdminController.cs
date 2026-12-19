@@ -1,18 +1,29 @@
 using System.ComponentModel.DataAnnotations;
 using API.Data;
 using API.DTOs;
+using API.Entities.OrderAggregate;
 using API.Extensions;
 using API.RequestHelpers;
 using API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Stripe;
 
 namespace API.Controllers;
 
-/// <summary>What the admin pages show. Changes to products are in ProductsController.</summary>
+/// <summary>
+/// What the admin pages show, and changes to orders. Changes to products are in
+/// ProductsController.
+/// </summary>
 [Authorize(Roles = "Admin")]
-public class AdminController(StoreContext context, AnalyticsService analytics) : BaseApiController
+public class AdminController(
+    StoreContext context,
+    AnalyticsService analytics,
+    OrdersService orders,
+    PaymentsService payments,
+    ILogger<AdminController> logger
+) : BaseApiController
 {
     [HttpGet("analytics")]
     public async Task<ActionResult<AnalyticsDto>> GetAnalytics(
@@ -92,6 +103,61 @@ public class AdminController(StoreContext context, AnalyticsService analytics) :
         if (order == null)
             return NotFound();
 
-        return new AdminOrderDto(order, await query.Select(x => x.PaymentIntentId).FirstAsync());
+        var extra = await query.Select(x => new { x.PaymentIntentId, x.StockReturned }).FirstAsync();
+
+        return new AdminOrderDto(order, extra.PaymentIntentId, extra.StockReturned);
     }
+
+    [HttpPut("orders/{id:int}/shipping")]
+    public async Task<ActionResult> Ship(int id, ShippingDto shipping) =>
+        ToResult(await orders.Ship(id, shipping.Carrier, shipping.TrackingNumber));
+
+    [HttpPut("orders/{id:int}/delivered")]
+    public async Task<ActionResult> MarkDelivered(int id) =>
+        ToResult(await orders.MarkDelivered(id));
+
+    [HttpDelete("orders/{id:int}/status/{shown}")]
+    public async Task<ActionResult> UndoStatus(int id, OrderStatus shown) =>
+        ToResult(await orders.UndoStatus(id, shown));
+
+    [HttpPost("orders/{id:int}/refund")]
+    public async Task<ActionResult> Refund(int id, RefundDto refund)
+    {
+        var order = await context
+            .Orders.Where(x => x.Id == id)
+            .Select(x => new { x.PaymentIntentId, x.OrderStatus })
+            .FirstOrDefaultAsync();
+
+        if (order == null)
+            return NotFound();
+
+        if (order.OrderStatus is OrderStatus.Pending or OrderStatus.PaymentFailed)
+            return BadRequest("This order hasn't been paid, so there is nothing to refund");
+
+        if (order.OrderStatus == OrderStatus.Refunded)
+            return BadRequest("This order is already refunded");
+
+        try
+        {
+            await payments.Refund(order.PaymentIntentId);
+        }
+        catch (StripeException ex) when (ex.StripeError?.Type == "invalid_request_error")
+        {
+            logger.LogError(ex, "Stripe refused to refund order {OrderId}", id);
+            return BadRequest($"Stripe refused the refund: {ex.StripeError.Message}");
+        }
+        catch (Exception ex)
+            when (ex is StripeException or HttpRequestException or TaskCanceledException)
+        {
+            logger.LogError(ex, "Failed to refund order {OrderId}", id);
+            return BadRequest("The refund didn't go through. Trying again is safe.");
+        }
+
+        return ToResult(await orders.MarkRefunded(id, refund.ReturnStock));
+    }
+
+    [HttpPost("orders/{id:int}/return-stock")]
+    public async Task<ActionResult> ReturnStock(int id) => ToResult(await orders.ReturnStock(id));
+
+    private ActionResult ToResult(string? error) => error == null ? NoContent() : BadRequest(error);
 }

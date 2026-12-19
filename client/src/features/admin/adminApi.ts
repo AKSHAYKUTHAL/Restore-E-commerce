@@ -33,16 +33,16 @@ export const adminApi = createApi({
   reducerPath: "adminApi",
   baseQuery: baseQueryWithErrorHandling,
   // A refused change means the list was out of date, so mutations always reload it
-  tagTypes: ["Products"],
+  tagTypes: ["Products", "Orders"],
   endpoints: (builder) => ({
     fetchAnalytics: builder.query<Analytics, number>({
       query: (days) => ({ url: "admin/analytics", params: { days, timeZone } }),
       // Profit of older orders uses the current cost prices
-      providesTags: ["Products"],
+      providesTags: ["Products", "Orders"],
     }),
     fetchAttention: builder.query<Attention, void>({
       query: () => "admin/attention",
-      providesTags: ["Products"],
+      providesTags: ["Products", "Orders"],
     }),
     fetchAdminProducts: builder.query<AdminProducts, AdminProductParams>({
       query: (params) => ({
@@ -56,9 +56,50 @@ export const adminApi = createApi({
         url: "admin/orders",
         params: filterEmptyValues(params),
       }),
+      providesTags: ["Orders"],
     }),
     fetchAdminOrder: builder.query<AdminOrder, number>({
       query: (id) => `admin/orders/${id}`,
+      providesTags: ["Orders"],
+    }),
+    shipOrder: builder.mutation<
+      void,
+      { id: number; carrier: string; trackingNumber: string }
+    >({
+      query: ({ id, ...body }) => ({
+        url: `admin/orders/${id}/shipping`,
+        method: "PUT",
+        body,
+      }),
+      invalidatesTags: ["Orders"],
+    }),
+    deliverOrder: builder.mutation<void, number>({
+      query: (id) => ({ url: `admin/orders/${id}/delivered`, method: "PUT" }),
+      invalidatesTags: ["Orders"],
+    }),
+    undoOrderStatus: builder.mutation<void, { id: number; status: string }>({
+      query: ({ id, status }) => ({
+        url: `admin/orders/${id}/status/${status}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: ["Orders"],
+    }),
+    refundOrder: builder.mutation<void, { id: number; returnStock: boolean }>({
+      query: ({ id, ...body }) => ({
+        url: `admin/orders/${id}/refund`,
+        method: "POST",
+        body,
+      }),
+      onQueryStarted: refreshShop,
+      invalidatesTags: ["Orders", "Products"],
+    }),
+    returnStock: builder.mutation<void, number>({
+      query: (id) => ({
+        url: `admin/orders/${id}/return-stock`,
+        method: "POST",
+      }),
+      onQueryStarted: refreshShop,
+      invalidatesTags: ["Orders", "Products"],
     }),
     createProduct: builder.mutation<IProduct, FormData>({
       query: (data) => ({ url: "products", method: "POST", body: data }),
@@ -122,6 +163,11 @@ export const {
   useFetchAdminProductsQuery,
   useFetchAdminOrdersQuery,
   useFetchAdminOrderQuery,
+  useShipOrderMutation,
+  useDeliverOrderMutation,
+  useUndoOrderStatusMutation,
+  useRefundOrderMutation,
+  useReturnStockMutation,
   useCreateProductMutation,
   useUpdateProductMutation,
   useUpdateStockMutation,

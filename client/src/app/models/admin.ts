@@ -35,7 +35,12 @@ export type AdminOrderParams = {
 
 export type AdminOrders = { items: IOrder[]; pagination: Pagination };
 
-export type AdminOrder = { order: IOrder; paymentIntentId: string };
+export type AdminOrder = {
+  order: IOrder;
+  paymentIntentId: string;
+  // Only about refunded orders
+  stockReturned: boolean;
+};
 
 export type SalesSummary = {
   sales: number;
@@ -77,4 +82,5 @@ export type Attention = {
   withoutCost: number;
   paymentMismatches: number;
   failedPayments: number;
+  toShip: number;
 };

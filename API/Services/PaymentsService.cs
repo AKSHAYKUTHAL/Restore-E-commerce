@@ -6,6 +6,7 @@ namespace API.Services;
 public class PaymentsService(IStripeClient stripe)
 {
     private readonly PaymentIntentService intents = new(stripe);
+    private readonly RefundService refunds = new(stripe);
 
     /// <summary>
     /// Sets the amount to pay for a cart. If the cart was already paid, the paid payment is
@@ -62,5 +63,26 @@ public class PaymentsService(IStripeClient stripe)
             return intent;
 
         return await intents.CancelAsync(paymentIntentId);
+    }
+
+    /// <summary>
+    /// Gives back everything that was paid. Safe to repeat: Stripe never refunds more than
+    /// the payment, and a payment that is already refunded counts as done.
+    /// </summary>
+    public async Task Refund(string paymentIntentId)
+    {
+        try
+        {
+            var refund = await refunds.CreateAsync(
+                new RefundCreateOptions { PaymentIntent = paymentIntentId }
+            );
+
+            if (refund.Status is "failed" or "canceled")
+                throw new StripeException($"The refund of {paymentIntentId} is {refund.Status}");
+        }
+        catch (StripeException ex) when (ex.StripeError?.Code == "charge_already_refunded")
+        {
+            // Refunded earlier, for example in the Stripe dashboard
+        }
     }
 }

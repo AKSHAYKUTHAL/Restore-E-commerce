@@ -10,6 +10,11 @@ export interface IOrder {
   total: number;
   orderStatus: string;
   paymentSummary: IPaymentSummary;
+  carrier: string | null;
+  trackingNumber: string | null;
+  shippedAt: string | null;
+  deliveredAt: string | null;
+  refundedAt: string | null;
 }
 
 export interface IShippingAddress {

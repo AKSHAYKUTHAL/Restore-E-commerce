@@ -11,7 +11,8 @@ public record PlaceOrderResult(Order? Order, string? Error);
 
 /// <summary>
 /// Owns the order status and stock rules. An order holds stock in every status except
-/// PaymentFailed, so stock only moves when an order enters or leaves that status.
+/// PaymentFailed, so stock only moves when an order enters or leaves that status. After a
+/// refund the admin decides, and StockReturned remembers it.
 /// </summary>
 public class OrdersService(
     StoreContext context,
@@ -49,7 +50,7 @@ public class OrdersService(
             ?? throw new InvalidOperationException($"No order for payment {paymentIntentId}");
 
         // Stripe can deliver the same event more than once
-        if (order.OrderStatus is OrderStatus.PaymentReceived or OrderStatus.PaymentMismatch)
+        if (IsPaid(order))
             return;
 
         // A late failure event released the stock, but the customer has now paid
@@ -98,6 +99,170 @@ public class OrdersService(
         await context.SaveChangesAsync();
     }
 
+    /// <summary>Marks a paid order as shipped, or corrects its tracking details.</summary>
+    public Task<string?> Ship(int orderId, string? carrier, string? trackingNumber) =>
+        ChangeOrder(
+            orderId,
+            order =>
+            {
+                if (order.OrderStatus == OrderStatus.PaymentReceived)
+                {
+                    order.OrderStatus = OrderStatus.Shipped;
+                    order.ShippedAt = DateTime.UtcNow;
+                }
+                else if (order.OrderStatus is not (OrderStatus.Shipped or OrderStatus.Delivered))
+                    return Task.FromResult<string?>("Only paid orders can be shipped");
+
+                order.Carrier = TrimToNull(carrier);
+                order.TrackingNumber = TrimToNull(trackingNumber);
+                return NoError;
+            }
+        );
+
+    public Task<string?> MarkDelivered(int orderId) =>
+        ChangeOrder(
+            orderId,
+            order =>
+            {
+                if (order.OrderStatus == OrderStatus.Delivered)
+                    return NoError;
+
+                if (order.OrderStatus != OrderStatus.Shipped)
+                    return Task.FromResult<string?>("Only shipped orders can be delivered");
+
+                order.OrderStatus = OrderStatus.Delivered;
+                order.DeliveredAt = DateTime.UtcNow;
+                return NoError;
+            }
+        );
+
+    /// <summary>
+    /// Takes back a status that was set by mistake. The status the admin saw is needed, so
+    /// a double click doesn't go back two steps.
+    /// </summary>
+    public Task<string?> UndoStatus(int orderId, OrderStatus shown) =>
+        ChangeOrder(
+            orderId,
+            order =>
+            {
+                if (order.OrderStatus != shown)
+                    return Task.FromResult<string?>("This order was just changed. Please check it");
+
+                switch (shown)
+                {
+                    case OrderStatus.Delivered:
+                        order.OrderStatus = OrderStatus.Shipped;
+                        order.DeliveredAt = null;
+                        return NoError;
+                    case OrderStatus.Shipped:
+                        order.OrderStatus = OrderStatus.PaymentReceived;
+                        order.ShippedAt = null;
+                        order.Carrier = null;
+                        order.TrackingNumber = null;
+                        return NoError;
+                    default:
+                        return Task.FromResult<string?>("This status can't be undone");
+                }
+            }
+        );
+
+    /// <summary>Only call this once the money has been given back.</summary>
+    public Task<string?> MarkRefunded(int orderId, bool returnStock) =>
+        ChangeOrder(
+            orderId,
+            async order =>
+            {
+                if (order.OrderStatus != OrderStatus.Refunded)
+                {
+                    // A failed payment already released the stock
+                    order.StockReturned = order.OrderStatus == OrderStatus.PaymentFailed;
+                    order.OrderStatus = OrderStatus.Refunded;
+                    order.RefundedAt = DateTime.UtcNow;
+                }
+
+                if (returnStock)
+                    await ReturnStockOnce(order);
+
+                return null;
+            }
+        );
+
+    /// <summary>
+    /// For refunds Stripe tells us about, including ones made in its dashboard. Those don't
+    /// say whether the items came back, so the stock is left to the admin.
+    /// </summary>
+    public async Task MarkRefunded(string paymentIntentId)
+    {
+        var orderId = await context
+            .Orders.Where(x => x.PaymentIntentId == paymentIntentId)
+            .Select(x => (int?)x.Id)
+            .FirstOrDefaultAsync();
+
+        if (orderId is { } id && await MarkRefunded(id, returnStock: false) is { } error)
+            throw new InvalidOperationException(error);
+    }
+
+    /// <summary>Puts the items of a refunded order back, for example once a parcel returns.</summary>
+    public Task<string?> ReturnStock(int orderId) =>
+        ChangeOrder(
+            orderId,
+            async order =>
+            {
+                if (order.OrderStatus != OrderStatus.Refunded)
+                    return "Only items of refunded orders can be put back";
+
+                await ReturnStockOnce(order);
+                return null;
+            }
+        );
+
+    private static Task<string?> NoError => Task.FromResult<string?>(null);
+
+    private static string? TrimToNull(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
+    private static bool IsPaid(Order order) =>
+        order.OrderStatus is not (OrderStatus.Pending or OrderStatus.PaymentFailed);
+
+    private async Task ReturnStockOnce(Order order)
+    {
+        if (order.StockReturned)
+            return;
+
+        await ReleaseStock(order);
+        order.StockReturned = true;
+    }
+
+    // Returns an error for the admin, or null when it worked
+    private async Task<string?> ChangeOrder(int orderId, Func<Order, Task<string?>> change)
+    {
+        for (var attempt = 1; attempt <= MaxAttempts; attempt++)
+        {
+            var order = await context
+                .Orders.Include(x => x.OrderItems)
+                .FirstOrDefaultAsync(x => x.Id == orderId);
+
+            if (order == null)
+                return "This order doesn't exist";
+
+            if (await change(order) is { } error)
+                return error;
+
+            try
+            {
+                await context.SaveChangesAsync();
+                return null;
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                // The order or its stock changed at the same time: decide again from fresh data
+                context.ChangeTracker.Clear();
+            }
+        }
+
+        return "This order is being changed elsewhere. Please try again";
+    }
+
     private async Task<PlaceOrderResult> TryPlaceOrder(
         string? cartId,
         string buyerEmail,
@@ -114,7 +279,7 @@ public class OrdersService(
 
         var order = await GetOrder(cart.PaymentIntentId);
 
-        if (order?.OrderStatus is OrderStatus.PaymentReceived or OrderStatus.PaymentMismatch)
+        if (order != null && IsPaid(order))
             return new(null, "This order has already been paid");
 
         // Retrying an unpaid order: give back what it holds before reserving again

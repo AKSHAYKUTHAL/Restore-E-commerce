@@ -1,6 +1,7 @@
 import { Box } from "@mui/material";
 import { format } from "date-fns";
 import type { IOrder } from "../../app/models/order";
+import { getOrderStatus } from "../../lib/orderStatus";
 import { formatAddressString, formatPaymentString } from "../../lib/util";
 
 type Props = {
@@ -11,7 +12,7 @@ type Props = {
 
 /** Who, when and how, shown on the confirmation page and the order page. */
 export default function OrderFacts({ order, extra = [] }: Props) {
-  const isPaid = order.orderStatus === "PaymentReceived";
+  const { isPaid } = getOrderStatus(order.orderStatus);
   const facts = [
     { label: "Order", value: `#${order.id}` },
     { label: "Placed", value: format(order.orderDate, "d MMM yyyy, HH:mm") },
@@ -19,6 +20,14 @@ export default function OrderFacts({ order, extra = [] }: Props) {
       label: isPaid ? "Paid with" : "Card",
       value: formatPaymentString(order.paymentSummary),
     },
+    ...(order.refundedAt
+      ? [
+          {
+            label: "Refunded",
+            value: format(order.refundedAt, "d MMM yyyy, HH:mm"),
+          },
+        ]
+      : []),
     { label: "Deliver to", value: formatAddressString(order.shippingAddress) },
     ...extra,
   ];
