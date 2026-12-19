@@ -5,10 +5,14 @@ import OrderTotals from "../../app/shared/components/OrderTotals";
 
 type Props = {
   order: IOrder;
+  title?: string;
 };
 
 /** What was ordered and what it cost, shown on the confirmation and order pages. */
-export default function OrderItems({ order }: Props) {
+export default function OrderItems({
+  order,
+  title = "What you ordered",
+}: Props) {
   return (
     <Paper
       elevation={0}
@@ -18,7 +22,7 @@ export default function OrderItems({ order }: Props) {
         variant="h5"
         component="h2"
       >
-        What you ordered
+        {title}
       </Typography>
       <Box
         component="ul"

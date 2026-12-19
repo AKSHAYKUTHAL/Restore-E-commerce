@@ -256,6 +256,7 @@ public class OrdersService(
                 Name = item.Product.Name,
             },
             Price = item.Product.Price,
+            CostPrice = item.Product.CostPrice,
             Quantity = item.Quantity,
         };
 }

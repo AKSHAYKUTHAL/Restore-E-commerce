@@ -42,3 +42,9 @@ export function getLimitMessage(stock: number, inCart: number) {
     ? "You have the last one in your cart."
     : `You have all ${stock} we have left in your cart.`;
 }
+
+/** Confirms a save, and says so when sales in the meantime changed the result. */
+export const describeSave = (name: string, wanted: number, saved: number) =>
+  wanted === saved
+    ? `${name} is saved`
+    : `${name} is saved. Its stock is now ${saved}, because it changed while you were editing.`;

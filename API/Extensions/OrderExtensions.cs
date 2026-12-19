@@ -7,6 +7,28 @@ namespace API.Extensions;
 
 public static class OrderExtensions
 {
+    public static IQueryable<Order> PlacedInLast(this IQueryable<Order> query, int days)
+    {
+        var from = DateTime.UtcNow.AddDays(-days);
+        return query.Where(x => x.OrderDate >= from);
+    }
+
+    /// <summary>Finds orders by number, such as "14" or "#14", or by the customer.</summary>
+    public static IQueryable<Order> Search(this IQueryable<Order> query, string? searchTerm)
+    {
+        if (string.IsNullOrWhiteSpace(searchTerm))
+            return query;
+
+        var term = searchTerm.Trim().ToLower();
+
+        if (int.TryParse(term.TrimStart('#'), out var id))
+            return query.Where(x => x.Id == id);
+
+        return query.Where(x =>
+            x.BuyerEmail.ToLower().Contains(term) || x.ShippingAddress.Name.ToLower().Contains(term)
+        );
+    }
+
     public static IQueryable<OrderDto> ProjectToDto(this IQueryable<Order> query)
     {
         return query

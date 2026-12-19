@@ -4,9 +4,11 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useUserInfoQuery } from "../../features/account/accountApi";
 import LoadError from "../shared/components/LoadError";
 
-const adminRoutes = ["/inventory"];
+type Props = {
+  adminOnly?: boolean;
+};
 
-export default function RequiredAuth() {
+export default function RequiredAuth({ adminOnly = false }: Props) {
   const { data: user, isLoading, error, refetch } = useUserInfoQuery();
   const location = useLocation();
   const [wasSignedIn, setWasSignedIn] = useState(false);
@@ -41,10 +43,7 @@ export default function RequiredAuth() {
       />
     );
 
-  if (
-    adminRoutes.includes(location.pathname) &&
-    !user.roles.includes("Admin")
-  )
+  if (adminOnly && !user.roles.includes("Admin"))
     return (
       <Navigate
         to="/"

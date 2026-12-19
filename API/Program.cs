@@ -29,6 +29,7 @@ builder.Services.AddScoped<PaymentsService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<DiscountService>();
 builder.Services.AddScoped<OrdersService>();
+builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<DemoAccounts>();
 builder.Services.AddHostedService<AbandonedOrdersService>();
 builder
@@ -57,6 +58,8 @@ app.UseAuthorization();
 
 app.MapControllers();
 app.MapGroup("api").MapIdentityApi<User>();
+// An unknown API address is an error. Without this it would get the web page and a 200 OK
+app.MapFallback("api/{**path}", () => Results.NotFound());
 app.MapFallbackToController("Index", "Fallback");
 
 await DbInitializer.InitDb(app);
