@@ -1,9 +1,37 @@
+using API.DTOs;
 using API.Entities;
 
 namespace API.Extensions;
 
 public static class ProductExtensions
 {
+    // At or below this, the shop shows "Only 5 left". The client has the same number
+    private const int LowStockLevel = 10;
+
+    public static IQueryable<Product> OutOfStock(this IQueryable<Product> query) =>
+        query.Where(x => x.QuantityInStock <= 0);
+
+    public static IQueryable<Product> LowStock(this IQueryable<Product> query) =>
+        query.Where(x => x.QuantityInStock > 0 && x.QuantityInStock <= LowStockLevel);
+
+    public static IQueryable<Product> WithoutCost(this IQueryable<Product> query) =>
+        query.Where(x => x.CostPrice == null);
+
+    public static IQueryable<AdminProductDto> ProjectToAdminDto(this IQueryable<Product> query) =>
+        query.Select(x => new AdminProductDto
+        {
+            Id = x.Id,
+            Name = x.Name,
+            Description = x.Description,
+            Price = x.Price,
+            CostPrice = x.CostPrice,
+            PictureUrl = x.PictureUrl,
+            Type = x.Type,
+            Brand = x.Brand,
+            QuantityInStock = x.QuantityInStock,
+            IsDeleted = x.IsDeleted,
+        });
+
     public static IQueryable<Product> NotDeleted(this IQueryable<Product> query)
     {
         return query.Where(x => !x.IsDeleted);
@@ -11,14 +39,18 @@ public static class ProductExtensions
 
     public static IQueryable<Product> Sort(this IQueryable<Product> query, string? orderBy)
     {
-        query = orderBy switch
+        var sorted = orderBy switch
         {
             "price" => query.OrderBy(x => x.Price),
             "priceDesc" => query.OrderByDescending(x => x.Price),
+            "stock" => query.OrderBy(x => x.QuantityInStock),
+            "stockDesc" => query.OrderByDescending(x => x.QuantityInStock),
+            "nameDesc" => query.OrderByDescending(x => x.Name),
             _ => query.OrderBy(x => x.Name),
         };
 
-        return query;
+        // Without a fixed order for equal values, a product can show up on two pages
+        return sorted.ThenBy(x => x.Id);
     }
 
     public static IQueryable<Product> Search(this IQueryable<Product> query, string? searchTerm)

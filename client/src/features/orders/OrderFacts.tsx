@@ -5,10 +5,12 @@ import { formatAddressString, formatPaymentString } from "../../lib/util";
 
 type Props = {
   order: IOrder;
+  // For admins, who need to know more
+  extra?: { label: string; value: string }[];
 };
 
 /** Who, when and how, shown on the confirmation page and the order page. */
-export default function OrderFacts({ order }: Props) {
+export default function OrderFacts({ order, extra = [] }: Props) {
   const isPaid = order.orderStatus === "PaymentReceived";
   const facts = [
     { label: "Order", value: `#${order.id}` },
@@ -18,6 +20,7 @@ export default function OrderFacts({ order }: Props) {
       value: formatPaymentString(order.paymentSummary),
     },
     { label: "Deliver to", value: formatAddressString(order.shippingAddress) },
+    ...extra,
   ];
 
   return (
@@ -29,7 +32,7 @@ export default function OrderFacts({ order }: Props) {
         gap: "10px 28px",
         my: 4,
         "& dt": { color: "text.secondary" },
-        "& dd": { m: 0, fontWeight: 600 },
+        "& dd": { m: 0, fontWeight: 600, overflowWrap: "anywhere" },
       }}
     >
       {facts.map(({ label, value }) => (

@@ -15,7 +15,11 @@ import RequiredAuth from "./RequiredAuth";
 import CheckoutSuccess from "../../features/checkout/checkoutSuccess";
 import OrdersPage from "../../features/orders/OrdersPage";
 import OrderDetailedPage from "../../features/orders/OrderDetailedPage";
-import InventoryPage from "../../features/admin/InventoryPage";
+import AdminLayout from "../../features/admin/AdminLayout";
+import DashboardPage from "../../features/admin/dashboard/DashboardPage";
+import AdminOrderPage from "../../features/admin/orders/AdminOrderPage";
+import AdminOrdersPage from "../../features/admin/orders/AdminOrdersPage";
+import ProductsPage from "../../features/admin/products/ProductsPage";
 
 export const router = createBrowserRouter([
   {
@@ -30,9 +34,32 @@ export const router = createBrowserRouter([
 
           { path: "orders", element: <OrdersPage /> },
           { path: "orders/:id", element: <OrderDetailedPage /> },
-
-          { path: "inventory", element: <InventoryPage /> },
         ],
+      },
+      {
+        path: "admin",
+        element: <RequiredAuth adminOnly />,
+        children: [
+          {
+            element: <AdminLayout />,
+            children: [
+              { index: true, element: <DashboardPage /> },
+              { path: "products", element: <ProductsPage /> },
+              { path: "orders", element: <AdminOrdersPage /> },
+              { path: "orders/:id", element: <AdminOrderPage /> },
+            ],
+          },
+        ],
+      },
+      // The old address, for bookmarks
+      {
+        path: "inventory",
+        element: (
+          <Navigate
+            replace
+            to="/admin/products"
+          />
+        ),
       },
       { path: "", element: <HomePage /> },
       { path: "catalog", element: <Catalog /> },

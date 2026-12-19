@@ -17,6 +17,8 @@ const customBaseQuery = fetchBaseQuery({
   credentials: "include",
 });
 
+const failedSave = "Something went wrong. Please try again";
+
 const sleep = () => new Promise((resolve) => setTimeout(resolve, 500));
 
 export const baseQueryWithErrorHandling = async (
@@ -37,27 +39,35 @@ export const baseQueryWithErrorHandling = async (
         ? result.error.originalStatus
         : result.error.status;
 
-    const responseData = result.error.data as ErrorResponse;
+    const responseData = result.error.data as ErrorResponse | null | undefined;
+    const title =
+      responseData && typeof responseData === "object" && "title" in responseData
+        ? responseData.title
+        : undefined;
+
+    // Pages explain failed loading themselves, but a failed save must never go unnoticed
+    const showFailedSave = (message: string) => {
+      if (api.type === "mutation" && !extraOptions?.hideErrorPopup)
+        toast.error(message);
+    };
 
     switch (originalStatus) {
       case 400:
         if (typeof responseData === "string") {
           // Requests without extra options pass undefined here
           if (!extraOptions?.hideErrorPopup) toast.error(responseData);
-        } else if ("errors" in responseData) {
+        } else if (responseData && "errors" in responseData) {
           throw Object.values(responseData.errors).flat().join(", ");
+        } else if (title) {
+          toast.error(title);
         } else {
-          toast.error(responseData.title);
+          showFailedSave(failedSave);
         }
         break;
 
       case 401:
-        if (
-          !extraOptions?.hideErrorPopup &&
-          typeof responseData === "object" &&
-          "title" in responseData
-        )
-          toast.error(responseData.title);
+        // Without a title the session ended, and the sign-in page says so
+        if (title && !extraOptions?.hideErrorPopup) toast.error(title);
         break;
 
       case 403:
@@ -65,16 +75,19 @@ export const baseQueryWithErrorHandling = async (
         break;
 
       case 404:
-        if (typeof responseData === "object" && "title" in responseData)
-          router.navigate("/not-found");
+        if (title) router.navigate("/not-found");
+        else showFailedSave(failedSave);
         break;
 
       case 500:
-        if (typeof responseData === "object")
+        if (responseData && typeof responseData === "object")
           router.navigate("/server-error", { state: { error: responseData } });
+        else showFailedSave(failedSave);
         break;
 
+      // Such as no connection, or an answer that isn't from the API
       default:
+        showFailedSave(failedSave);
         break;
     }
   }

@@ -9,6 +9,10 @@ public class Product
     public required string Name { get; set; }
     public required string Description { get; set; }
     public long Price { get; set; }
+
+    // What the shop pays for it, in cents. Hidden because the shop's API returns this class
+    [JsonIgnore]
+    public long? CostPrice { get; set; }
     public required string PictureUrl { get; set; }
     public required string Type { get; set; }
     public required string Brand { get; set; }

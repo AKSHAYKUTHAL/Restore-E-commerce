@@ -18,6 +18,9 @@ namespace API.Controllers
         ILogger<ProductsController> logger
     ) : BaseApiController
     {
+        private const string ChangedElsewhere =
+            "This product was just changed elsewhere. Please try again";
+
         private readonly StoreContext context = context;
 
         [HttpGet]
@@ -68,6 +71,7 @@ namespace API.Controllers
         public async Task<ActionResult<Product>> CreateProduct(CreateProductDto productDto)
         {
             var product = mapper.Map<Product>(productDto);
+            await ReuseExistingNames(product);
 
             if (productDto.File != null)
             {
@@ -107,13 +111,15 @@ namespace API.Controllers
             var currentStock = product.QuantityInStock;
 
             mapper.Map(updateProductDto, product);
+            await ReuseExistingNames(product);
 
             // Apply the admin's change to the current stock, so items that sold while the
             // form was open aren't put back
             if (updateProductDto.LoadedQuantity is { } loaded)
-                product.QuantityInStock = Math.Max(
-                    currentStock + updateProductDto.QuantityInStock - loaded,
-                    0
+                product.QuantityInStock = ApplyStockChange(
+                    currentStock,
+                    updateProductDto.QuantityInStock,
+                    loaded
                 );
 
             var oldImageId = product.PublicId;
@@ -140,7 +146,7 @@ namespace API.Controllers
                 if (product.PublicId != oldImageId)
                     await DeleteImage(product.PublicId);
 
-                return BadRequest("This product was just changed elsewhere. Please try again");
+                return BadRequest(ChangedElsewhere);
             }
 
             // Only delete the old image once nothing points to it, including past orders
@@ -153,6 +159,52 @@ namespace API.Controllers
                 await DeleteImage(oldImageId);
 
             return Ok(new { product.QuantityInStock });
+        }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id:int}/stock")]
+        public Task<ActionResult> UpdateStock(int id, UpdateStockDto stockDto) =>
+            ChangeProduct(
+                id,
+                product =>
+                    product.QuantityInStock = ApplyStockChange(
+                        product.QuantityInStock,
+                        stockDto.QuantityInStock,
+                        stockDto.LoadedQuantity
+                    )
+            );
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id:int}/price")]
+        public Task<ActionResult> UpdatePrice(int id, UpdatePriceDto priceDto) =>
+            ChangeProduct(id, product => product.Price = priceDto.Price);
+
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id:int}/cost-price")]
+        public Task<ActionResult> UpdateCostPrice(int id, UpdateCostPriceDto costDto) =>
+            ChangeProduct(id, product => product.CostPrice = costDto.CostPrice);
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("{id:int}/restore")]
+        public async Task<ActionResult> RestoreProduct(int id)
+        {
+            var product = await context.Products.FindAsync(id);
+
+            if (product == null)
+                return BadRequest("This product doesn't exist anymore");
+
+            product.IsDeleted = false;
+
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return BadRequest(ChangedElsewhere);
+            }
+
+            return Ok();
         }
 
         [Authorize(Roles = "Admin")]
@@ -174,7 +226,7 @@ namespace API.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                return BadRequest("This product was just changed elsewhere. Please try again");
+                return BadRequest(ChangedElsewhere);
             }
 
             // The image stays too, because past orders show it
@@ -182,6 +234,51 @@ namespace API.Controllers
                 return Ok();
 
             return BadRequest("Problem deleting the product");
+        }
+
+        // For changes to one value, made straight from the product list
+        private async Task<ActionResult> ChangeProduct(int id, Action<Product> change)
+        {
+            var product = await context.Products.FindAsync(id);
+
+            if (product == null || product.IsDeleted)
+                return BadRequest("This product was deleted");
+
+            change(product);
+
+            try
+            {
+                await context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return BadRequest(ChangedElsewhere);
+            }
+
+            return Ok(new { product.QuantityInStock });
+        }
+
+        // Adds or subtracts the admin's change, so items sold in the meantime aren't put back
+        private static int ApplyStockChange(int current, int wanted, int loaded) =>
+            Math.Max(current + wanted - loaded, 0);
+
+        // "angular " becomes the existing "Angular", so the shop doesn't list a brand twice
+        private async Task ReuseExistingNames(Product product)
+        {
+            var brand = product.Brand.Trim();
+            var type = product.Type.Trim();
+            var others = context.Products.NotDeleted().Where(x => x.Id != product.Id);
+
+            product.Brand =
+                await others
+                    .Where(x => x.Brand.ToLower() == brand.ToLower())
+                    .Select(x => x.Brand)
+                    .FirstOrDefaultAsync() ?? brand;
+            product.Type =
+                await others
+                    .Where(x => x.Type.ToLower() == type.ToLower())
+                    .Select(x => x.Type)
+                    .FirstOrDefaultAsync() ?? type;
         }
 
         // A leftover image is harmless, so a failed cleanup is logged and not reported as an error

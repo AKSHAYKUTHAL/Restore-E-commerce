@@ -1,0 +1,68 @@
+import { z } from "zod";
+
+const toCents = (dollars: number) => Math.round(dollars * 100);
+
+// Fields hold text while typing. An empty one is missing, which isn't the same as 0
+const typedNumber = z
+  .string()
+  .trim()
+  .transform((text) => (text === "" ? undefined : Number(text)));
+
+const dollars = (name: string, min: number) =>
+  z
+    .number({ error: `${name} must be an amount, such as 19.99` })
+    .min(min, `${name} must be at least $${min}`)
+    .max(100_000, `${name} can't be above $100,000`)
+    // Allows for tiny rounding errors in numbers such as 19.99
+    .refine(
+      (value) => Math.abs(value * 100 - toCents(value)) < 1e-6,
+      `${name} can have at most 2 decimals`,
+    )
+    .transform(toCents);
+
+const newOrExisting = (name: string) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${name} is required`)
+    .max(50, `${name} can be at most 50 characters`)
+    .regex(/^[^,]*$/, `${name} can't contain a comma`);
+
+/** The product form. People type dollars, and the result is in cents. */
+export const productSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required"),
+    description: z
+      .string()
+      .trim()
+      .min(10, "Description must be at least 10 characters"),
+    price: typedNumber.pipe(dollars("Price", 1)),
+    costPrice: typedNumber.pipe(dollars("Cost price", 0).optional()),
+    type: newOrExisting("Type"),
+    brand: newOrExisting("Brand"),
+    quantityInStock: typedNumber.pipe(
+      z
+        .number({ error: "Quantity is required" })
+        .int("Quantity must be a whole number")
+        .min(0, "Quantity can't be below 0")
+        .max(200, "Quantity can't be above 200"),
+    ),
+    pictureUrl: z.string(),
+    file: z.instanceof(File).nullable(),
+  })
+  .refine((data) => data.pictureUrl || data.file, {
+    message: "Please add a photo",
+    path: ["file"],
+    // Also while other fields have errors, so everything missing shows at once
+    when: () => true,
+  });
+
+// The same rules for fields that are edited on their own
+export const {
+  price: priceField,
+  costPrice: costPriceField,
+  quantityInStock: quantityField,
+} = productSchema.shape;
+
+export type ProductInput = z.input<typeof productSchema>;
+export type ProductOutput = z.output<typeof productSchema>;

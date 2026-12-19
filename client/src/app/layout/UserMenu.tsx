@@ -10,7 +10,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import type { User } from "../models/user";
-import { History, Inventory, Logout, PersonOutline } from "@mui/icons-material";
+import { BarChart, History, Logout, PersonOutline } from "@mui/icons-material";
 import { useLogoutMutation } from "../../features/account/accountApi";
 import { Link } from "react-router-dom";
 
@@ -77,12 +77,12 @@ export default function UserMenu({ user }: Props) {
         {user.roles.includes("Admin") && (
           <MenuItem
             component={Link}
-            to="/inventory"
+            to="/admin"
           >
             <ListItemIcon>
-              <Inventory />
+              <BarChart />
             </ListItemIcon>
-            <ListItemText>Inventory</ListItemText>
+            <ListItemText>Admin</ListItemText>
           </MenuItem>
         )}
 

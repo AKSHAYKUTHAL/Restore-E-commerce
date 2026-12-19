@@ -1,17 +1,19 @@
 import { TextField, type TextFieldProps } from "@mui/material";
 import {
   useController,
+  type FieldPath,
   type FieldValues,
   type UseControllerProps,
 } from "react-hook-form";
 
-type Props<T extends FieldValues> = {
+type Props<T extends FieldValues, Output> = {
   label: string;
-  name: keyof T;
-} & UseControllerProps<T> &
+} & UseControllerProps<T, FieldPath<T>, Output> &
   TextFieldProps;
 
-export default function AppTextInput<T extends FieldValues>(props: Props<T>) {
+export default function AppTextInput<T extends FieldValues, Output>(
+  props: Props<T, Output>,
+) {
   const { fieldState, field } = useController({ ...props });
 
   return (

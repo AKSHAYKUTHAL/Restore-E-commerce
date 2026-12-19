@@ -12,8 +12,11 @@ public class CreateProductDto
     public string Description { get; set; } = string.Empty;
 
     [Required]
-    [Range(100, double.PositiveInfinity)]
+    [PriceRange]
     public long Price { get; set; }
+
+    [CostPriceRange]
+    public long? CostPrice { get; set; }
 
     [Required]
     public IFormFile File { get; set; } = null!;
@@ -22,9 +25,13 @@ public class CreateProductDto
     // public required string PictureUrl { get; set; } = string.Empty;
 
     [Required]
+    [StringLength(50)]
+    [RegularExpression("[^,]+", ErrorMessage = "Type can't contain a comma")]
     public required string Type { get; set; }
 
     [Required]
+    [StringLength(50)]
+    [RegularExpression("[^,]+", ErrorMessage = "Brand can't contain a comma")]
     public required string Brand { get; set; }
 
     [Required]
