@@ -6,6 +6,7 @@ import { getOrderStatus } from "../../lib/orderStatus";
 import { useFetchOrderDetailedQuery } from "./orderApi";
 import OrderFacts from "./OrderFacts";
 import OrderItems from "./OrderItems";
+import OrderProgress from "./OrderProgress";
 import OrderStatusChip from "./OrderStatusChip";
 
 export default function OrderDetailedPage() {
@@ -84,6 +85,7 @@ export default function OrderDetailedPage() {
               {explanation}
             </Alert>
           )}
+          <OrderProgress order={order} />
           <OrderFacts order={order} />
         </Grid2>
         <Grid2 size={{ xs: 12, md: 6 }}>

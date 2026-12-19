@@ -107,7 +107,8 @@ public class AnalyticsService(StoreContext context)
             await orders.CountAsync(x => x.OrderStatus == OrderStatus.PaymentMismatch),
             await orders
                 .PlacedInLast(FailedPaymentDays)
-                .CountAsync(x => x.OrderStatus == OrderStatus.PaymentFailed)
+                .CountAsync(x => x.OrderStatus == OrderStatus.PaymentFailed),
+            await orders.CountAsync(x => x.OrderStatus == OrderStatus.PaymentReceived)
         );
     }
 
@@ -119,7 +120,8 @@ public class AnalyticsService(StoreContext context)
 
         var orders = await context
             .Orders.AsNoTracking()
-            .Where(x => x.OrderStatus == OrderStatus.PaymentReceived && x.OrderDate >= fromUtc)
+            .Sold()
+            .Where(x => x.OrderDate >= fromUtc)
             .OrderByDescending(x => x.OrderDate)
             .Select(order => new
             {

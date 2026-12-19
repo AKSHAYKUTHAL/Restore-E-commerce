@@ -1,6 +1,8 @@
 type OrderStatus = {
   label: string;
-  color: "success" | "warning" | "error";
+  color: "success" | "info" | "warning" | "error";
+  // The customer's payment came in, even if it was refunded later
+  isPaid?: boolean;
   // What it means for the customer, when they need to know more
   explanation?: string;
   // The same for admins
@@ -9,7 +11,9 @@ type OrderStatus = {
 
 // The names the API uses
 const statuses: Record<string, OrderStatus> = {
-  PaymentReceived: { label: "Paid", color: "success" },
+  PaymentReceived: { label: "Paid", color: "success", isPaid: true },
+  Shipped: { label: "Shipped", color: "info", isPaid: true },
+  Delivered: { label: "Delivered", color: "success", isPaid: true },
   Pending: {
     label: "Awaiting payment",
     color: "warning",
@@ -33,6 +37,13 @@ const statuses: Record<string, OrderStatus> = {
       "The amount we received doesn't match the total of this order, so it needs to be checked.",
     adminNote:
       "The customer paid a different amount than this total. Look up the payment in Stripe, then refund or contact the customer.",
+  },
+  Refunded: {
+    label: "Refunded",
+    color: "info",
+    isPaid: true,
+    explanation:
+      "We have refunded this order. It can take 5 to 10 days before the money is on your card.",
   },
 };
 

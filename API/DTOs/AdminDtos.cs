@@ -29,7 +29,18 @@ public record AdminProductsDto(
 
 public record AdminOrdersDto(List<OrderDto> Items, PaginationMetadata Pagination);
 
-public record AdminOrderDto(OrderDto Order, string PaymentIntentId);
+public record AdminOrderDto(OrderDto Order, string PaymentIntentId, bool StockReturned);
+
+public class ShippingDto
+{
+    [MaxLength(60)]
+    public string? Carrier { get; set; }
+
+    [MaxLength(100)]
+    public string? TrackingNumber { get; set; }
+}
+
+public record RefundDto(bool ReturnStock);
 
 public class UpdatePriceDto
 {

@@ -75,6 +75,15 @@ public class PaymentsController(
         {
             var stripeEvent = ConstructStripeEvent(json);
 
+            if (stripeEvent is { Type: "charge.refunded", Data.Object: Charge charge })
+            {
+                // Partial refunds keep the order as it is
+                if (charge.Refunded && charge.PaymentIntentId != null)
+                    await ordersService.MarkRefunded(charge.PaymentIntentId);
+
+                return Ok();
+            }
+
             // Acknowledge events we don't use, otherwise Stripe keeps resending them
             if (stripeEvent.Data.Object is not PaymentIntent intent)
                 return Ok();

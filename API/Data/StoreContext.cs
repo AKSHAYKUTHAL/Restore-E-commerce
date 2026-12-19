@@ -4,6 +4,7 @@ using API.Entities.OrderAggregate;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace API.Data;
 
@@ -19,10 +20,18 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
 
         // SQL Server doesn't store the time zone. Without it, browsers read the time as
         // local and can show the wrong day
-        builder
-            .Entity<Order>()
-            .Property(x => x.OrderDate)
-            .HasConversion(x => x, x => DateTime.SpecifyKind(x, DateTimeKind.Utc));
+        var utc = new ValueConverter<DateTime, DateTime>(
+            x => x,
+            x => DateTime.SpecifyKind(x, DateTimeKind.Utc)
+        );
+
+        builder.Entity<Order>(order =>
+        {
+            order.Property(x => x.OrderDate).HasConversion(utc);
+            order.Property(x => x.ShippedAt).HasConversion(utc);
+            order.Property(x => x.DeliveredAt).HasConversion(utc);
+            order.Property(x => x.RefundedAt).HasConversion(utc);
+        });
 
         builder
             .Entity<IdentityRole>()

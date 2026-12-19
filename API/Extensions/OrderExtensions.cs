@@ -13,6 +13,14 @@ public static class OrderExtensions
         return query.Where(x => x.OrderDate >= from);
     }
 
+    /// <summary>Orders that count as sales: paid in full and not refunded.</summary>
+    public static IQueryable<Order> Sold(this IQueryable<Order> query) =>
+        query.Where(x =>
+            x.OrderStatus == OrderStatus.PaymentReceived
+            || x.OrderStatus == OrderStatus.Shipped
+            || x.OrderStatus == OrderStatus.Delivered
+        );
+
     /// <summary>Finds orders by number, such as "14" or "#14", or by the customer.</summary>
     public static IQueryable<Order> Search(this IQueryable<Order> query, string? searchTerm)
     {
@@ -44,6 +52,11 @@ public static class OrderExtensions
                 Subtotal = order.Subtotal,
                 OrderStatus = order.OrderStatus.ToString(),
                 Total = order.GetTotal(),
+                Carrier = order.Carrier,
+                TrackingNumber = order.TrackingNumber,
+                ShippedAt = order.ShippedAt,
+                DeliveredAt = order.DeliveredAt,
+                RefundedAt = order.RefundedAt,
                 OrderItems = order
                     .OrderItems.Select(item => new OrderItemDto
                     {
@@ -72,6 +85,11 @@ public static class OrderExtensions
             Subtotal = order.Subtotal,
             OrderStatus = order.OrderStatus.ToString(),
             Total = order.GetTotal(),
+            Carrier = order.Carrier,
+            TrackingNumber = order.TrackingNumber,
+            ShippedAt = order.ShippedAt,
+            DeliveredAt = order.DeliveredAt,
+            RefundedAt = order.RefundedAt,
             OrderItems = order
                 .OrderItems.Select(item => new OrderItemDto
                 {
