@@ -1,7 +1,8 @@
-import { Button, Grid2, Skeleton, Typography } from "@mui/material";
+import { Box, Button, Grid2, Skeleton, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import LoadError from "../../app/shared/components/LoadError";
 import OrderSummary from "../../app/shared/components/OrderSummary";
+import FeaturedRail from "../home/FeaturedRail";
 import { useFetchCartQuery } from "./cartApi";
 import CartItem from "./CartItem";
 
@@ -45,6 +46,9 @@ export default function CartPage() {
         >
           Shop the gear
         </Button>
+        <Box sx={{ mt: { xs: 7, md: 10 } }}>
+          <FeaturedRail />
+        </Box>
       </>
     );
 

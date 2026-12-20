@@ -176,6 +176,32 @@ img {
   }
 }
 
+/* Four types: one large, two small and one wide */
+@media (min-width: 761px) {
+  .panels--four {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    grid-template-rows: repeat(2, clamp(230px, 34vh, 330px));
+  }
+  .panels--four .panel {
+    height: auto;
+  }
+  .panels--four .panel:first-child {
+    grid-row: span 2;
+  }
+  .panels--four .panel:last-child {
+    grid-column: span 2;
+  }
+}
+.panel__label small {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.95rem;
+  font-weight: 500;
+  font-stretch: 100%;
+  letter-spacing: 0;
+}
+
 /* ---------- Product card ---------- */
 .card {
   position: relative;
@@ -190,7 +216,7 @@ img {
 }
 .card__photo {
   position: relative;
-  aspect-ratio: 1;
+  aspect-ratio: var(--photo-ratio, 1);
   overflow: hidden;
   border-radius: 20px;
   background: #dfe6ee;
@@ -205,6 +231,16 @@ img {
   height: 100%;
   object-fit: cover;
   transition: transform 0.6s var(--ease);
+}
+.card__photo .card__other {
+  position: absolute;
+  inset: 0;
+  animation: appear 0.3s both;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 /* Light that follows the pointer, like sun on fresh snow */
 .card__photo::after {

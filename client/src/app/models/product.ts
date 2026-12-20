@@ -1,5 +1,13 @@
 /** A type of product, with a photo of one of them. */
-export type Category = { name: string; pictureUrl: string };
+export type Category = { name: string; pictureUrl: string; count: number };
+
+/** One of the colours that a model comes in, each of which is its own product. */
+export type ProductColour = {
+  id: number;
+  name: string;
+  colour: string | null;
+  pictureUrl: string;
+};
 
 /** A product as shoppers see it. */
 export interface IProduct {
@@ -18,6 +26,9 @@ export interface IProduct {
   brand: string;
   quantityInStock: number;
   isNew?: boolean;
+  colour?: string | null;
+  // With this one. Empty when there is only one
+  colours?: ProductColour[];
 }
 
 /** Chosen by an admin, or else the most expensive products. */
@@ -27,4 +38,12 @@ export type ProductFilters = {
   brands: string[];
   types: string[];
   hasSales: boolean;
+  brandCounts: FilterCount[];
+  typeCounts: FilterCount[];
+  saleCount: number;
+  // Of everything in the shop, in cents
+  minPrice: number;
+  maxPrice: number;
 };
+
+export type FilterCount = { name: string; count: number };

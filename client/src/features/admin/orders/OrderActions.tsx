@@ -60,7 +60,7 @@ export default function OrderActions({ data }: Props) {
 
   return (
     <>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1.5, mt: 4 }}>
+      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
         {status === "PaymentReceived" && (
           <Button
             variant="contained"

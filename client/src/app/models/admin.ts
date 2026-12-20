@@ -10,7 +10,7 @@ export type Sale = { price: number; start: string | null; end: string | null };
 /** Here the price is the normal price, also during a sale. */
 export interface IAdminProduct extends Omit<
   IProduct,
-  "originalPrice" | "isNew"
+  "originalPrice" | "isNew" | "colours"
 > {
   // Also before the sale starts, but not once it is over
   salePrice: number | null;
@@ -23,6 +23,9 @@ export interface IAdminProduct extends Omit<
   costPrice: number | null;
   // Null means the usual level
   lowStockLevel: number | null;
+  colour: string | null;
+  // Products with the same one are one model in several colours
+  colourGroup: string | null;
   isDeleted: boolean;
 }
 
@@ -78,6 +81,9 @@ export type ProductChange = {
   stockReason?: AdminStockReason;
   lowStockLevel?: number;
   removeLowStockLevel?: boolean;
+  // Empty text removes these
+  colour?: string;
+  colourGroup?: string;
   // Links, with the main photo first
   photos?: string[];
   status?: ProductStatus;
@@ -130,12 +136,23 @@ export type ReorderList = { days: number; products: ReorderProduct[] };
 export type AdminOrderParams = {
   searchTerm: string;
   status: string;
+  problems: boolean;
   days: string;
   pageNumber: number;
   pageSize: number;
 };
 
-export type AdminOrders = { items: IOrder[]; pagination: Pagination };
+export type AdminOrders = {
+  items: IOrder[];
+  pagination: Pagination;
+  counts: {
+    all: number;
+    toShip: number;
+    shipped: number;
+    delivered: number;
+    problems: number;
+  };
+};
 
 export type AdminOrder = {
   order: IOrder;
@@ -165,6 +182,7 @@ export type SalesPoint = {
   sales: number;
   profit: number;
   orders: number;
+  items: number;
 };
 
 export type BestSeller = {

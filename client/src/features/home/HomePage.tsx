@@ -4,6 +4,8 @@ import { Link } from "react-router-dom";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
 import { useFetchCategoriesQuery } from "../catalog/catalogApi";
 import FeaturedRail from "./FeaturedRail";
+import NewRail from "./NewRail";
+import SaleRail from "./SaleRail";
 import SlopeHero from "./SlopeHero";
 
 export default function HomePage() {
@@ -24,7 +26,13 @@ export default function HomePage() {
             >
               Kitted out, head to toe
             </Typography>
-            <div className="panels">
+            <div
+              className={
+                isLoading || categories.length === 4
+                  ? "panels panels--four"
+                  : "panels"
+              }
+            >
               {isLoading &&
                 [1, 2, 3, 4].map((x) => (
                   <Skeleton
@@ -33,7 +41,7 @@ export default function HomePage() {
                     className="panel"
                   />
                 ))}
-              {categories.map(({ name, pictureUrl }) => (
+              {categories.map(({ name, pictureUrl, count }) => (
                 <Link
                   key={name}
                   className="panel"
@@ -47,7 +55,12 @@ export default function HomePage() {
                     loading="lazy"
                   />
                   <span className="panel__label">
-                    <span>{name}</span>
+                    <span>
+                      {name}
+                      <small>
+                        {count} {count === 1 ? "product" : "products"}
+                      </small>
+                    </span>
                     <ArrowForward />
                   </span>
                 </Link>
@@ -56,8 +69,17 @@ export default function HomePage() {
           </>
         )}
 
-        <Box sx={{ mt: { xs: 9, md: 16 } }}>
+        <Box
+          sx={{
+            display: "grid",
+            gridTemplateColumns: "minmax(0, 1fr)",
+            gap: { xs: 8, md: 12 },
+            mt: { xs: 9, md: 14 },
+          }}
+        >
+          <SaleRail />
           <FeaturedRail />
+          <NewRail />
         </Box>
       </Box>
 

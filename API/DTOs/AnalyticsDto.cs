@@ -20,7 +20,9 @@ public record SalesSummaryDto(
 );
 
 // The end is the last day that the point covers
-public record SalesPointDto(DateOnly Date, DateOnly End, long Sales, long Profit, int Orders);
+public record SalesPointDto(DateOnly Date, DateOnly End, long Sales, long Profit, int Orders,
+    int Items
+);
 
 public record BestSellerDto(
     int ProductId,

@@ -2,11 +2,12 @@ import { Box, Grid2, Skeleton, Typography } from "@mui/material";
 import { useLocation, useParams } from "react-router-dom";
 import type { IProduct } from "../../app/models/product";
 import {
+  useFetchLookQuery,
   useFetchProductDetailsQuery,
   useFetchProductsQuery,
 } from "./catalogApi";
-import ProductCard from "./ProductCard";
 import ProductInfo from "./ProductInfo";
+import ProductRail from "./ProductRail";
 
 export default function ProductDetails() {
   const { id } = useParams();
@@ -46,8 +47,30 @@ export default function ProductDetails() {
         key={product.id}
         product={product}
       />
-      <RelatedProducts product={product} />
+      <Box
+        sx={{
+          display: "grid",
+          gridTemplateColumns: "minmax(0, 1fr)",
+          gap: { xs: 8, md: 11 },
+          mt: { xs: 8, md: 13 },
+        }}
+      >
+        <Look product={product} />
+        <RelatedProducts product={product} />
+      </Box>
     </>
+  );
+}
+
+/** One product of every other type, to wear or ride with this one. */
+function Look({ product }: { product: IProduct }) {
+  const { currentData } = useFetchLookQuery(product.id);
+
+  return (
+    <ProductRail
+      title="Complete the look"
+      products={currentData ?? []}
+    />
   );
 }
 
@@ -57,34 +80,21 @@ function RelatedProducts({ product }: { product: IProduct }) {
     types: [product.type],
     brands: [],
     onSale: false,
+    onePerModel: true,
     pageNumber: 1,
-    pageSize: 8,
+    pageSize: 9,
   });
-  const related = data?.items.filter((x) => x.id !== product.id) ?? [];
-
-  if (related.length === 0) return null;
+  // Its other colours are above already
+  const colours = product.colours?.map((x) => x.id) ?? [];
+  const related =
+    data?.items.filter(
+      (x) => x.id !== product.id && !colours.includes(x.id),
+    ) ?? [];
 
   return (
-    <Box
-      component="section"
-      sx={{ mt: { xs: 9, md: 14 } }}
-    >
-      <Typography
-        variant="h3"
-        component="h2"
-        sx={{ mb: 3 }}
-      >
-        More {product.type.toLowerCase()}
-      </Typography>
-      <div className="rail">
-        {related.map((item) => (
-          <ProductCard
-            key={item.id}
-            product={item}
-            morph={false}
-          />
-        ))}
-      </div>
-    </Box>
+    <ProductRail
+      title={`More ${product.type.toLowerCase()}`}
+      products={related}
+    />
   );
 }

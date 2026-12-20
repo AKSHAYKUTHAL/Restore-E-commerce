@@ -1,14 +1,23 @@
 import { ArrowBack } from "@mui/icons-material";
-import { Alert, Button, Grid2, Skeleton, Typography } from "@mui/material";
-import { useNavigate, useParams } from "react-router-dom";
+import {
+  Alert,
+  Box,
+  Button,
+  Link as MuiLink,
+  Skeleton,
+  Typography,
+} from "@mui/material";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadError from "../../../app/shared/components/LoadError";
 import { getOrderStatus } from "../../../lib/orderStatus";
-import OrderFacts from "../../orders/OrderFacts";
+import { formatAddressString, formatPaymentString } from "../../../lib/util";
 import OrderItems from "../../orders/OrderItems";
-import OrderProgress from "../../orders/OrderProgress";
 import OrderStatusChip from "../../orders/OrderStatusChip";
 import { useFetchAdminOrderQuery } from "../adminApi";
+import { findOrders } from "../analytics/listStyles";
+import Panel from "../components/Panel";
 import OrderActions from "./OrderActions";
+import OrderTimeline from "./OrderTimeline";
 
 export default function AdminOrderPage() {
   const { id } = useParams();
@@ -49,62 +58,110 @@ export default function AdminOrderPage() {
         color="inherit"
         startIcon={<ArrowBack />}
         onClick={goBack}
-        sx={{ ml: -2.5, mb: 2 }}
+        sx={{ ml: -2.5, mb: 1 }}
       >
         Back
       </Button>
-      <Grid2
-        container
-        spacing={{ xs: 2, md: 8 }}
+      <Box
+        component="header"
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          columnGap: 2,
+          rowGap: 1.5,
+          mb: 2.5,
+        }}
       >
-        <Grid2 size={{ xs: 12, md: 6 }}>
-          <Typography
-            variant="h3"
-            component="h1"
-            sx={{ mb: 2 }}
-          >
-            Order #{order.id}
-          </Typography>
+        <Typography
+          variant="h4"
+          component="h1"
+        >
+          Order #{order.id}
+        </Typography>
+        <Box sx={{ flexGrow: 1 }}>
           <OrderStatusChip status={order.orderStatus} />
-          {adminNote && (
-            <Alert
-              severity={color}
-              sx={{ mt: 3 }}
-            >
-              {adminNote}
-            </Alert>
-          )}
-          {order.orderStatus === "Refunded" && (
-            <Alert
-              severity={stockReturned ? "info" : "warning"}
-              sx={{ mt: 3 }}
-            >
-              {stockReturned
-                ? "The customer got their money back, and the items are back in stock."
-                : "The customer got their money back. The items are not back in stock yet."}
-            </Alert>
-          )}
-          <OrderProgress order={order} />
-          <OrderActions
-            // Another order starts without an open dialog
-            key={order.id}
-            data={data}
-          />
-          <OrderFacts
-            order={order}
-            extra={[
-              { label: "Customer", value: order.buyerEmail },
-              { label: "Stripe payment", value: paymentIntentId },
-            ]}
-          />
-        </Grid2>
-        <Grid2 size={{ xs: 12, md: 6 }}>
+        </Box>
+        <OrderActions
+          // Another order starts without an open dialog
+          key={order.id}
+          data={data}
+        />
+      </Box>
+
+      {adminNote && (
+        <Alert
+          severity={color}
+          sx={{ mb: 2.5, borderRadius: 3 }}
+        >
+          {adminNote}
+        </Alert>
+      )}
+      {order.orderStatus === "Refunded" && (
+        <Alert
+          severity={stockReturned ? "info" : "warning"}
+          sx={{ mb: 2.5, borderRadius: 3 }}
+        >
+          {stockReturned
+            ? "The customer got their money back, and the items are back in stock."
+            : "The customer got their money back. The items are not back in stock yet."}
+        </Alert>
+      )}
+
+      <Box
+        sx={{
+          display: "grid",
+          gap: 2.5,
+          alignItems: "start",
+          gridTemplateColumns: {
+            xs: "minmax(0, 1fr)",
+            md: "minmax(0, 1.7fr) minmax(0, 1fr)",
+          },
+        }}
+      >
+        <Box sx={{ display: "grid", gap: 2.5 }}>
           <OrderItems
             order={order}
             title="Items"
           />
-        </Grid2>
-      </Grid2>
+          <Panel title="Progress">
+            <OrderTimeline order={order} />
+          </Panel>
+        </Box>
+        <Box sx={{ display: "grid", gap: 2.5 }}>
+          <Panel title="Customer">
+            <Typography sx={{ fontWeight: 700 }}>
+              {order.shippingAddress.name}
+            </Typography>
+            <Typography sx={{ overflowWrap: "anywhere" }}>
+              {order.buyerEmail}
+            </Typography>
+            <MuiLink
+              component={Link}
+              to={findOrders(order.buyerEmail)}
+              variant="body2"
+              sx={{ display: "inline-block", mt: 1 }}
+            >
+              See all their orders
+            </MuiLink>
+          </Panel>
+          <Panel title="Delivery address">
+            <Typography sx={{ overflowWrap: "anywhere" }}>
+              {formatAddressString(order.shippingAddress)}
+            </Typography>
+          </Panel>
+          <Panel title="Payment">
+            <Typography>{formatPaymentString(order.paymentSummary)}</Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ mt: 0.5, overflowWrap: "anywhere" }}
+            >
+              Stripe payment {paymentIntentId}
+            </Typography>
+          </Panel>
+        </Box>
+      </Box>
     </>
   );
 }

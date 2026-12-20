@@ -21,6 +21,29 @@ public static class OrderExtensions
             || x.OrderStatus == OrderStatus.Delivered
         );
 
+    public static readonly OrderStatus[] Problems =
+    [
+        OrderStatus.Pending,
+        OrderStatus.PaymentFailed,
+        OrderStatus.PaymentMismatch,
+    ];
+
+    public static async Task<OrderCountsDto> CountPerTab(this IQueryable<Order> query)
+    {
+        var counts = await query
+            .GroupBy(x => x.OrderStatus)
+            .Select(x => new { Status = x.Key, Count = x.Count() })
+            .ToDictionaryAsync(x => x.Status, x => x.Count);
+
+        return new OrderCountsDto(
+            counts.Values.Sum(),
+            counts.GetValueOrDefault(OrderStatus.PaymentReceived),
+            counts.GetValueOrDefault(OrderStatus.Shipped),
+            counts.GetValueOrDefault(OrderStatus.Delivered),
+            Problems.Sum(x => counts.GetValueOrDefault(x))
+        );
+    }
+
     /// <summary>Finds orders by number, such as "14" or "#14", or by the customer.</summary>
     public static IQueryable<Order> Search(this IQueryable<Order> query, string? searchTerm)
     {

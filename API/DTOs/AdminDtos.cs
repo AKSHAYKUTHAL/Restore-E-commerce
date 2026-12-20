@@ -26,6 +26,8 @@ public class AdminProductDto
 
     // Null means the usual level
     public int? LowStockLevel { get; set; }
+    public string? Colour { get; set; }
+    public string? ColourGroup { get; set; }
     public ProductStatus Status { get; set; }
 
     // Only for scheduled products
@@ -50,7 +52,14 @@ public record AdminProductsDto(
     ProductCountsDto Counts
 );
 
-public record AdminOrdersDto(List<OrderDto> Items, PaginationMetadata Pagination);
+/// <summary>How many orders each tab holds, with the same search and dates.</summary>
+public record OrderCountsDto(int All, int ToShip, int Shipped, int Delivered, int Problems);
+
+public record AdminOrdersDto(
+    List<OrderDto> Items,
+    PaginationMetadata Pagination,
+    OrderCountsDto Counts
+);
 
 public record AdminOrderDto(OrderDto Order, string PaymentIntentId, bool StockReturned);
 

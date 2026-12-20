@@ -1,15 +1,20 @@
 import { Add, FileDownload, FileUpload } from "@mui/icons-material";
-import { Box, Button, Paper, Skeleton, Typography } from "@mui/material";
+import {
+  Box,
+  Button,
+  Paper,
+  Skeleton,
+  Typography,
+  useMediaQuery,
+  type Theme,
+} from "@mui/material";
 import { format } from "date-fns";
 import { useEffect, useState } from "react";
 import { toast } from "react-toastify";
 import type { IAdminProduct, ProductView } from "../../../app/models/admin";
 import AppPagination from "../../../app/shared/components/AppPagination";
-import ChoiceChips from "../../../app/shared/components/ChoiceChips";
 import ConfirmDialog from "../../../app/shared/components/ConfirmDialog";
-import FilterSelect from "../../../app/shared/components/FilterSelect";
 import LoadError from "../../../app/shared/components/LoadError";
-import SearchField from "../../../app/shared/components/SearchField";
 import { downloadCsv } from "../../../lib/csv";
 import { useUrlFilters } from "../../../lib/hooks/useUrlFilters";
 import { countProducts } from "../../../lib/productChanges";
@@ -19,9 +24,13 @@ import {
   useFetchProductFiltersQuery,
   useLazyFetchAllProductsQuery,
 } from "../adminApi";
+import ListToolbar from "../components/ListToolbar";
 import PageHeader from "../components/PageHeader";
+import ViewTabs from "../components/ViewTabs";
 import BulkEditDialog from "./BulkEditDialog";
 import ImportDialog from "./ImportDialog";
+import ProductCards from "./ProductCards";
+import type { ProductActions } from "./ProductMenu";
 import ProductPanel from "./ProductPanel";
 import ProductTable from "./ProductTable";
 import SelectionBar from "./SelectionBar";
@@ -49,6 +58,15 @@ const views: ProductView[] = [
   "Deleted",
 ];
 
+const sortOptions = [
+  { value: "name", label: "Name, A to Z" },
+  { value: "nameDesc", label: "Name, Z to A" },
+  { value: "price", label: "Price, low to high" },
+  { value: "priceDesc", label: "Price, high to low" },
+  { value: "stock", label: "Stock, low to high" },
+  { value: "stockDesc", label: "Stock, high to low" },
+];
+
 const withAll = (label: string, items: string[] = []) => [
   { value: "", label },
   ...items.map((item) => ({ value: item, label: item })),
@@ -74,6 +92,7 @@ export default function ProductsPage() {
     );
   const { data: options } = useFetchProductFiltersQuery();
   const { remove, restore } = useProductRemoval();
+  const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
 
   // The product is kept while the panel or dialog closes, so its text doesn't jump
   const [panel, setPanel] = useState<{
@@ -150,15 +169,24 @@ export default function ProductsPage() {
   });
 
   const counts = data?.counts;
-  const viewOptions: { value: ProductView; label: string }[] = [
-    { value: "All", label: `All ${counts?.all ?? ""}` },
-    { value: "Sale", label: `On sale ${counts?.sale ?? ""}` },
-    { value: "Draft", label: `Drafts ${counts?.draft ?? ""}` },
-    { value: "Low", label: `Low stock ${counts?.low ?? ""}` },
-    { value: "Out", label: `Out of stock ${counts?.out ?? ""}` },
-    { value: "NoCost", label: `No cost price ${counts?.noCost ?? ""}` },
-    { value: "Deleted", label: `Deleted ${counts?.deleted ?? ""}` },
+  const tabs: { value: ProductView; label: string; count?: number }[] = [
+    { value: "All", label: "All", count: counts?.all },
+    { value: "Sale", label: "On sale", count: counts?.sale },
+    { value: "Draft", label: "Drafts", count: counts?.draft },
+    { value: "Low", label: "Low stock", count: counts?.low },
+    { value: "Out", label: "Out of stock", count: counts?.out },
   ];
+  // Less important ones are with the filters
+  const isTab = tabs.some((x) => x.value === view);
+
+  const actions: ProductActions = {
+    onEdit: (product) => setPanel({ open: true, product }),
+    onDuplicate: (product) => setPanel({ open: true, product, isCopy: true }),
+    onDelete: (product) => setDeletion({ open: true, product }),
+    onHistory: (product) => setHistory({ open: true, product }),
+    onRestore: restore,
+    onStatus: setStatus,
+  };
 
   const renderProducts = () => {
     if (isLoading)
@@ -200,21 +228,23 @@ export default function ProductsPage() {
         aria-busy={!currentData}
         sx={{ opacity: currentData ? 1 : 0.5, transition: "opacity .2s" }}
       >
+        {isPhone ? (
+          <ProductCards
+            products={data.items}
+            selected={selected}
+            onSelect={setSelected}
+            actions={actions}
+          />
+        ) : (
           <ProductTable
             products={data.items}
             orderBy={filters.sort}
             selected={selected}
             onSelect={setSelected}
             onSort={(sort) => setFilters({ sort })}
-            onEdit={(product) => setPanel({ open: true, product })}
-            onDuplicate={(product) =>
-              setPanel({ open: true, product, isCopy: true })
-            }
-            onDelete={(product) => setDeletion({ open: true, product })}
-            onHistory={(product) => setHistory({ open: true, product })}
-            onRestore={restore}
-            onStatus={setStatus}
+            actions={actions}
           />
+        )}
         <Box sx={{ display: "flow-root", px: { xs: 2, sm: 3 } }}>
           <AppPagination
             metadata={data.pagination}
@@ -244,7 +274,6 @@ export default function ProductsPage() {
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           <Button
             color="inherit"
-            size="large"
             startIcon={<FileDownload />}
             disabled={isFetchingAll || !data?.items.length}
             onClick={exportProducts}
@@ -253,7 +282,6 @@ export default function ProductsPage() {
           </Button>
           <Button
             color="inherit"
-            size="large"
             startIcon={<FileUpload />}
             onClick={() => setOpenDialog("import")}
           >
@@ -261,7 +289,6 @@ export default function ProductsPage() {
           </Button>
           <Button
             variant="contained"
-            size="large"
             startIcon={<Add />}
             onClick={() => setPanel({ open: true })}
           >
@@ -272,38 +299,58 @@ export default function ProductsPage() {
 
       <Paper
         elevation={0}
-        sx={{ borderRadius: 3 }}
+        sx={{ borderRadius: 3, overflow: "clip" }}
       >
-        <Box sx={{ display: "grid", gap: 2.5, p: { xs: 2, sm: 3 } }}>
-        <ChoiceChips
+        <ViewTabs
           label="View"
-          value={view}
-          options={viewOptions}
+          value={isTab ? view : "All"}
+          options={tabs}
           onChange={(value) => setFilters({ view: value })}
         />
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
-          <Box sx={{ flex: "1 1 260px" }}>
-            <SearchField
-              label="Search products"
-              value={filters.search}
-              onSearch={(search) => setFilters({ search })}
-            />
-          </Box>
-          <FilterSelect
-            label="Brand"
-            value={filters.brand}
-            options={withAll("All brands", options?.brands)}
-            onChange={(brand) => setFilters({ brand })}
-          />
-          <FilterSelect
-            label="Type"
-            value={filters.type}
-            options={withAll("All types", options?.types)}
-            onChange={(type) => setFilters({ type })}
-          />
-        </Box>
-      </Box>
-
+        <ListToolbar
+          searchLabel="Search products"
+          search={filters.search}
+          onSearch={(search) => setFilters({ search })}
+          filters={[
+            {
+              key: "brand",
+              label: "Brand",
+              value: filters.brand,
+              options: withAll("All brands", options?.brands),
+            },
+            {
+              key: "type",
+              label: "Type",
+              value: filters.type,
+              options: withAll("All types", options?.types),
+            },
+            {
+              key: "view",
+              label: "Show",
+              value: isTab ? "" : view,
+              options: [
+                { value: "", label: "All products" },
+                {
+                  value: "NoCost",
+                  label: `No cost price (${counts?.noCost ?? 0})`,
+                },
+                { value: "Deleted", label: `Deleted (${counts?.deleted ?? 0})` },
+              ],
+            },
+          ]}
+          onFilter={({ view: next, ...changes }) =>
+            setFilters(
+              next === undefined
+                ? changes
+                : { ...changes, view: next || defaults.view },
+            )
+          }
+          sort={{
+            value: filters.sort,
+            options: sortOptions,
+            onChange: (sort) => setFilters({ sort }),
+          }}
+        />
         {renderProducts()}
       </Paper>
 

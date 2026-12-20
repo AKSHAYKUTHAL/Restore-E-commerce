@@ -2,9 +2,9 @@ import { Box, Button, Typography } from "@mui/material";
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import type { BestSeller } from "../../../app/models/admin";
-import ChoiceChips from "../../../app/shared/components/ChoiceChips";
 import { formatMoney } from "../../../lib/salesFormat";
 import Panel from "../components/Panel";
+import SwitchButtons from "../components/SwitchButtons";
 import { findProduct } from "./listStyles";
 import SalesBar from "./SalesBar";
 
@@ -30,7 +30,7 @@ export default function BestSellers({ byMoney, byQuantity }: Props) {
     <Panel
       title="Best sellers"
       action={
-        <ChoiceChips
+        <SwitchButtons
           label="Rank best sellers"
           value={measure}
           options={measures}

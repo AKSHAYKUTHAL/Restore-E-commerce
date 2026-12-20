@@ -1,7 +1,20 @@
 import {
+  AttachMoney,
+  BookmarkBorder,
+  CategoryOutlined,
+  Check,
+  Inventory2Outlined,
+  LocalOfferOutlined,
+  NotificationsNone,
+  ReceiptLongOutlined,
+  VisibilityOutlined,
+  type SvgIconComponent,
+} from "@mui/icons-material";
+import {
   Autocomplete,
   Box,
   Button,
+  ButtonBase,
   Dialog,
   DialogActions,
   DialogContent,
@@ -13,7 +26,7 @@ import {
   useMediaQuery,
   type Theme,
 } from "@mui/material";
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import type { AdminStockReason } from "../../../app/models/admin";
 import LoadError from "../../../app/shared/components/LoadError";
 import {
@@ -32,7 +45,10 @@ import {
 } from "../../../lib/productChanges";
 import { LOW_STOCK } from "../../../lib/stock";
 import { withReason } from "../../../lib/stockReasons";
-import { useFetchAllProductsQuery, useFetchProductFiltersQuery } from "../adminApi";
+import {
+  useFetchAllProductsQuery,
+  useFetchProductFiltersQuery,
+} from "../adminApi";
 import { allProducts } from "./allProducts";
 import ReasonSelect from "./ReasonSelect";
 import ReviewList from "./ReviewList";
@@ -48,7 +64,6 @@ type AmountField = "price" | "sale" | "costPrice" | "stock" | "lowStockLevel";
 type ActionOption = { value: AmountAction; label: string };
 
 const moneyActions: ActionOption[] = [
-  { value: "keep", label: "Don't change" },
   { value: "set", label: "Set to $" },
   { value: "upPercent", label: "Increase by %" },
   { value: "downPercent", label: "Decrease by %" },
@@ -57,7 +72,6 @@ const moneyActions: ActionOption[] = [
 ];
 
 const saleActions: ActionOption[] = [
-  { value: "keep", label: "Don't change" },
   { value: "downPercent", label: "% off the price" },
   { value: "down", label: "$ off the price" },
   { value: "set", label: "Set to $" },
@@ -65,14 +79,12 @@ const saleActions: ActionOption[] = [
 ];
 
 const stockActions: ActionOption[] = [
-  { value: "keep", label: "Don't change" },
   { value: "set", label: "Set to" },
   { value: "up", label: "Add" },
   { value: "down", label: "Subtract" },
 ];
 
 const levelActions: ActionOption[] = [
-  { value: "keep", label: "Don't change" },
   { value: "set", label: "Set to" },
   { value: "clear", label: `Back to the usual ${LOW_STOCK}` },
 ];
@@ -91,8 +103,34 @@ const amountFields: {
   { key: "lowStockLevel", label: "Low-stock level", actions: levelActions },
 ];
 
+type FieldKey = Exclude<keyof BulkEdit, "publishAt">;
+
+const fieldChoices: { key: FieldKey; label: string; icon: SvgIconComponent }[] =
+  [
+    { key: "price", label: "Price", icon: AttachMoney },
+    { key: "sale", label: "Sale", icon: LocalOfferOutlined },
+    { key: "costPrice", label: "Cost price", icon: ReceiptLongOutlined },
+    { key: "stock", label: "Stock", icon: Inventory2Outlined },
+    { key: "lowStockLevel", label: "Low-stock level", icon: NotificationsNone },
+    { key: "brand", label: "Brand", icon: BookmarkBorder },
+    { key: "type", label: "Type", icon: CategoryOutlined },
+    { key: "status", label: "Visibility", icon: VisibilityOutlined },
+  ];
+
+// What a field starts with once it is chosen
+const firstEdit: BulkEdit = {
+  ...noEdit,
+  price: { action: "upPercent", amount: "" },
+  sale: { action: "downPercent", amount: "", start: "", end: "" },
+  costPrice: { action: "set", amount: "" },
+  stock: { action: "up", amount: "" },
+  lowStockLevel: { action: "set", amount: "" },
+  status: "Live",
+};
+
 export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
   const [edit, setEdit] = useState<BulkEdit>(noEdit);
+  const [shown, setShown] = useState<FieldKey[]>([]);
   const [reason, setReason] = useState<AdminStockReason>("Changed");
   const { data, isFetching, isError, refetch } = useFetchAllProductsQuery(
     allProducts,
@@ -101,6 +139,13 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
   const { data: filters } = useFetchProductFiltersQuery();
   const { save, isSaving } = useSaveChanges();
   const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
+
+  // What is taken away again must not be saved, so it starts over
+  const toggle = (key: FieldKey) => {
+    const isShown = shown.includes(key);
+    setShown(isShown ? shown.filter((x) => x !== key) : [...shown, key]);
+    setEdit({ ...edit, [key]: (isShown ? noEdit : firstEdit)[key] });
+  };
 
   const checkField = (key: AmountField) =>
     checkAmount(edit[key], wholeNumbers.includes(key));
@@ -194,7 +239,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
         <TextField
           {...params}
           label={label}
-          placeholder="Don't change"
+          placeholder="Choose one, or type a new one"
           slotProps={{
             inputLabel: { ...params.InputLabelProps, shrink: true },
           }}
@@ -220,6 +265,61 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
       sx={{ flex: "1 1 0" }}
     />
   );
+
+  const renderField = (key: keyof BulkEdit) => {
+    const amountField = amountFields.find((x) => x.key === key);
+
+    if (key === "brand") return renderName("brand", "Brand", filters?.brands);
+    if (key === "type") return renderName("type", "Type", filters?.types);
+    if (key === "status")
+      return (
+        <Box sx={{ display: "flex", gap: 1.5 }}>
+          <TextField
+            select
+            label="Status"
+            value={edit.status}
+            onChange={(e) => setEdit({ ...edit, status: e.target.value })}
+            sx={{ flex: "1 1 0" }}
+          >
+            <MenuItem value="Live">In the shop</MenuItem>
+            <MenuItem value="Draft">Draft</MenuItem>
+            <MenuItem value="Scheduled">In the shop from a date</MenuItem>
+          </TextField>
+          {edit.status === "Scheduled" &&
+            renderDate("Goes into the shop", edit.publishAt, (publishAt) =>
+              setEdit({ ...edit, publishAt }),
+            )}
+        </Box>
+      );
+
+    return (
+      <>
+        {amountField && renderAmount(amountField)}
+        {key === "sale" && needsAmount(edit.sale.action) && (
+          <Box sx={{ display: "flex", gap: 1.5 }}>
+            {renderDate(
+              "Sale starts",
+              edit.sale.start,
+              (start) => setEdit({ ...edit, sale: { ...edit.sale, start } }),
+              "Empty means at once.",
+            )}
+            {renderDate(
+              "Sale ends",
+              edit.sale.end,
+              (end) => setEdit({ ...edit, sale: { ...edit.sale, end } }),
+              "Empty means until you end it.",
+            )}
+          </Box>
+        )}
+        {key === "stock" && (
+          <ReasonSelect
+            value={reason}
+            onReasonChange={setReason}
+          />
+        )}
+      </>
+    );
+  };
 
   const renderReview = () => {
     if (isError && !isFetching)
@@ -263,7 +363,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
           <ReviewList reviews={reviews} />
         ) : (
           <Typography color="text.secondary">
-            Choose what to change, and you'll see the new values here.
+            Fill in what to change, and you'll see the new values here.
           </Typography>
         )}
       </>
@@ -287,56 +387,64 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
         Change {countProducts(data ? products.length : ids.length)}
       </DialogTitle>
       <DialogContent>
-        <Box sx={{ display: "grid", gap: 2, pt: 1, mb: 3 }}>
-          {amountFields.slice(0, 2).map(renderAmount)}
-          {needsAmount(edit.sale.action) && (
-            <Box sx={{ display: "flex", gap: 1.5 }}>
-              {renderDate(
-                "Sale starts",
-                edit.sale.start,
-                (start) => setEdit({ ...edit, sale: { ...edit.sale, start } }),
-                "Empty means at once.",
-              )}
-              {renderDate(
-                "Sale ends",
-                edit.sale.end,
-                (end) => setEdit({ ...edit, sale: { ...edit.sale, end } }),
-                "Empty means until you end it.",
-              )}
-            </Box>
+        <Typography
+          id="bulk-fields"
+          sx={{ mb: 1, fontWeight: 600 }}
+        >
+          What do you want to change?
+        </Typography>
+        <Box
+          role="group"
+          aria-labelledby="bulk-fields"
+          sx={{
+            display: "grid",
+            gridTemplateColumns: {
+              xs: "repeat(2, minmax(0, 1fr))",
+              sm: "repeat(4, minmax(0, 1fr))",
+            },
+            gap: 1,
+          }}
+        >
+          {fieldChoices.map(({ key, label, icon: Icon }) => {
+            const isShown = shown.includes(key);
+            return (
+              <ButtonBase
+                key={key}
+                aria-pressed={isShown}
+                onClick={() => toggle(key)}
+                sx={{
+                  justifyContent: "flex-start",
+                  gap: 1,
+                  px: 1.25,
+                  py: 1.1,
+                  borderRadius: "10px",
+                  border: 1,
+                  borderColor: isShown ? "text.primary" : "divider",
+                  bgcolor: isShown ? "action.selected" : undefined,
+                  font: "inherit",
+                  fontSize: ".92rem",
+                  fontWeight: 600,
+                  textAlign: "left",
+                  "& svg": {
+                    fontSize: 19,
+                    color: isShown ? "text.primary" : "text.secondary",
+                  },
+                  "&:hover": { bgcolor: "action.hover" },
+                }}
+              >
+                {isShown ? <Check /> : <Icon />}
+                {label}
+              </ButtonBase>
+            );
+          })}
+        </Box>
+        <Box sx={{ display: "grid", gap: 2, my: 3 }}>
+          {fieldChoices.map(
+            ({ key }) =>
+              shown.includes(key) && (
+                <Fragment key={key}>{renderField(key)}</Fragment>
+              ),
           )}
-          {amountFields.slice(2, 4).map(renderAmount)}
-          {edit.stock.action !== "keep" && (
-            <ReasonSelect
-              value={reason}
-              onReasonChange={setReason}
-            />
-          )}
-          {amountFields.slice(4).map(renderAmount)}
-          <Box sx={{ display: "flex", gap: 1.5 }}>
-            {renderName("brand", "Brand", filters?.brands)}
-            {renderName("type", "Type", filters?.types)}
-          </Box>
-          <Box sx={{ display: "flex", gap: 1.5 }}>
-            <TextField
-              select
-              label="Status"
-              value={edit.status || "keep"}
-              onChange={({ target: { value } }) =>
-                setEdit({ ...edit, status: value === "keep" ? "" : value })
-              }
-              sx={{ flex: "1 1 0" }}
-            >
-              <MenuItem value="keep">Don't change</MenuItem>
-              <MenuItem value="Live">In the shop</MenuItem>
-              <MenuItem value="Draft">Draft</MenuItem>
-              <MenuItem value="Scheduled">In the shop from a date</MenuItem>
-            </TextField>
-            {edit.status === "Scheduled" &&
-              renderDate("Goes into the shop", edit.publishAt, (publishAt) =>
-                setEdit({ ...edit, publishAt }),
-              )}
-          </Box>
         </Box>
         {renderReview()}
       </DialogContent>

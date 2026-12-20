@@ -1,9 +1,9 @@
 import { Box, Typography } from "@mui/material";
 import { useState } from "react";
 import type { GroupSales } from "../../../app/models/admin";
-import ChoiceChips from "../../../app/shared/components/ChoiceChips";
 import { describeProfit, formatMoney } from "../../../lib/salesFormat";
 import Panel from "../components/Panel";
+import SwitchButtons from "../components/SwitchButtons";
 import SalesBar from "./SalesBar";
 import ShowMore from "./ShowMore";
 
@@ -31,7 +31,7 @@ export default function GroupSalesPanel({ types, brands }: Props) {
     <Panel
       title="Types and brands"
       action={
-        <ChoiceChips
+        <SwitchButtons
           label="Group sales"
           value={group}
           options={options}

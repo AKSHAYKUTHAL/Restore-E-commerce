@@ -6,10 +6,17 @@ type Props = {
   label: string;
   value: string;
   onSearch: (term: string) => void;
+  // For toolbars
+  isSlim?: boolean;
 };
 
 /** A search box that searches shortly after typing stops. */
-export default function SearchField({ label, value, onSearch }: Props) {
+export default function SearchField({
+  label,
+  value,
+  onSearch,
+  isSlim = false,
+}: Props) {
   const [term, setTerm] = useState(value);
   const [appliedTerm, setAppliedTerm] = useState(value);
 
@@ -29,16 +36,17 @@ export default function SearchField({ label, value, onSearch }: Props) {
     <TextField
       placeholder={label}
       fullWidth
+      size={isSlim ? "small" : "medium"}
       type="search"
       value={term}
       onChange={(e) => setTerm(e.target.value)}
       slotProps={{
         htmlInput: { "aria-label": label },
         input: {
-          sx: { borderRadius: 999, bgcolor: "background.paper" },
+          sx: { borderRadius: isSlim ? "10px" : 999, bgcolor: "background.paper" },
           startAdornment: (
             <InputAdornment position="start">
-              <SearchIcon />
+              <SearchIcon fontSize={isSlim ? "small" : "medium"} />
             </InputAdornment>
           ),
         },

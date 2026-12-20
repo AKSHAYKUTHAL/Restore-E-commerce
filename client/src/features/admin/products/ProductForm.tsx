@@ -26,6 +26,7 @@ import {
   type ProductInput,
   type ProductOutput,
 } from "../../../lib/schemas/productSchema";
+import { colours } from "../../../lib/colours";
 import { toDateField } from "../../../lib/dates";
 import { describeSave, LOW_STOCK } from "../../../lib/stock";
 import { handleApiError, toDollars } from "../../../lib/util";
@@ -34,6 +35,7 @@ import {
   useFetchProductFiltersQuery,
   useUpdateProductMutation,
 } from "../adminApi";
+import FormSections, { type FormSection } from "./FormSections";
 import PhotosField from "./PhotosField";
 import ProductPreview from "./ProductPreview";
 import ProfitHint from "./ProfitHint";
@@ -69,6 +71,9 @@ const getDefaults = (
   brand: product?.brand ?? "",
   quantityInStock: isCopy ? "0" : (product?.quantityInStock.toString() ?? ""),
   lowStockLevel: product?.lowStockLevel?.toString() ?? "",
+  // A copy is often the same model in another colour
+  colour: isCopy ? "" : (product?.colour ?? ""),
+  colourGroup: product?.colourGroup ?? "",
   status: (!isCopy && product?.status) || "Live",
   publishAt: isCopy ? "" : toDateField(product?.publishAt),
   photos: product
@@ -153,6 +158,8 @@ export default function ProductForm({
     formData.append("brand", data.brand);
     formData.append("quantityInStock", data.quantityInStock.toString());
     formData.append("lowStockLevel", data.lowStockLevel?.toString() ?? "");
+    formData.append("colour", data.colour);
+    formData.append("colourGroup", data.colourGroup);
     formData.append("status", data.status);
     if (data.status === "Scheduled")
       formData.append("publishAt", data.publishAt ?? "");
@@ -196,6 +203,226 @@ export default function ProductForm({
     }
   };
 
+  // Files can bring colours that aren't in the list
+  const colourNames = [
+    ...new Set([...Object.keys(colours), values.colour].filter(Boolean)),
+  ];
+
+  const sections: FormSection[] = [
+    {
+      id: "photos",
+      title: "Photos",
+      description: "The first one is the main photo.",
+      fields: (
+        <>
+          <Grid2 size={12}>
+            <PhotosField control={control} />
+          </Grid2>
+        </>
+      ),
+    },
+    {
+      id: "details",
+      title: "Details",
+      fields: (
+        <>
+          <Grid2 size={12}>
+            <AppTextInput
+              control={control}
+              name="name"
+              label="Name"
+            />
+          </Grid2>
+          <Grid2 size={12}>
+            <AppTextInput
+              control={control}
+              name="description"
+              label="Description"
+              multiline
+              rows={4}
+            />
+          </Grid2>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppComboInput
+              control={control}
+              name="brand"
+              label="Brand"
+              items={filters?.brands ?? []}
+            />
+          </Grid2>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppComboInput
+              control={control}
+              name="type"
+              label="Type"
+              items={filters?.types ?? []}
+            />
+          </Grid2>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="colour"
+              label="Colour (optional)"
+              select
+            >
+              <MenuItem value="">No colour</MenuItem>
+              {colourNames.map((name) => (
+                <MenuItem
+                  key={name}
+                  value={name}
+                >
+                  {name}
+                </MenuItem>
+              ))}
+            </AppTextInput>
+          </Grid2>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="colourGroup"
+              label="Colour group (optional)"
+              helperText="Products with the same text here show as one product, with a dot for each colour."
+            />
+          </Grid2>
+        </>
+      ),
+    },
+    {
+      id: "price",
+      title: "Price and sale",
+      fields: (
+        <>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="price"
+              label="Price"
+              slotProps={inDollars}
+            />
+          </Grid2>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="costPrice"
+              label="Cost price (optional)"
+              slotProps={inDollars}
+            />
+          </Grid2>
+          <Grid2 size={12}>
+            <ProfitHint
+              price={values.price}
+              salePrice={values.salePrice}
+              cost={values.costPrice}
+            />
+          </Grid2>
+          <Grid2 size={12}>
+            <AppTextInput
+              control={control}
+              name="salePrice"
+              label="Sale price (optional)"
+              slotProps={inDollars}
+              helperText="Empty means no sale."
+            />
+          </Grid2>
+          {values.salePrice.trim() && (
+            <>
+              <Grid2 size={{ xs: 12, sm: 6 }}>
+                <AppTextInput
+                  control={control}
+                  name="saleStart"
+                  label="Sale starts"
+                  type="datetime-local"
+                  slotProps={dateField}
+                  helperText="Empty means at once."
+                />
+              </Grid2>
+              <Grid2 size={{ xs: 12, sm: 6 }}>
+                <AppTextInput
+                  control={control}
+                  name="saleEnd"
+                  label="Sale ends"
+                  type="datetime-local"
+                  slotProps={dateField}
+                  helperText="Empty means until you end it."
+                />
+              </Grid2>
+            </>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "stock",
+      title: "Stock",
+      fields: (
+        <>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="quantityInStock"
+              label="Quantity in stock"
+              type="number"
+            />
+          </Grid2>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="lowStockLevel"
+              label="Low-stock level (optional)"
+              type="number"
+              helperText={`Reorder when this many are left. Empty means ${LOW_STOCK}.`}
+            />
+          </Grid2>
+          {isStockChanged && (
+            <Grid2 size={12}>
+              <ReasonSelect
+                fullWidth
+                value={stockReason}
+                onReasonChange={setStockReason}
+              />
+            </Grid2>
+          )}
+        </>
+      ),
+    },
+    {
+      id: "visibility",
+      title: "Visibility",
+      fields: (
+        <>
+          <Grid2 size={{ xs: 12, sm: 6 }}>
+            <AppTextInput
+              control={control}
+              name="status"
+              label="Status"
+              select
+              helperText={
+                values.status === "Live"
+                  ? "Customers can see and buy it."
+                  : "Customers can't see it yet."
+              }
+            >
+              <MenuItem value="Live">In the shop</MenuItem>
+              <MenuItem value="Draft">Draft</MenuItem>
+              <MenuItem value="Scheduled">In the shop from a date</MenuItem>
+            </AppTextInput>
+          </Grid2>
+          {values.status === "Scheduled" && (
+            <Grid2 size={{ xs: 12, sm: 6 }}>
+              <AppTextInput
+                control={control}
+                name="publishAt"
+                label="Goes into the shop"
+                type="datetime-local"
+                slotProps={dateField}
+              />
+            </Grid2>
+          )}
+        </>
+      ),
+    },
+  ];
+
   return (
     <Box
       component="form"
@@ -209,12 +436,12 @@ export default function ProductForm({
           alignItems: "center",
           justifyContent: "space-between",
           px: { xs: 2.5, sm: 4 },
-          py: 2,
+          py: 1.25,
         }}
       >
         <Typography
           id="product-form-title"
-          variant="h4"
+          variant="h5"
           component="h2"
         >
           {isEdit ? "Edit product" : "New product"}
@@ -227,183 +454,25 @@ export default function ProductForm({
         </IconButton>
       </Box>
 
-      <Box
-        sx={{ flexGrow: 1, overflowY: "auto", px: { xs: 2.5, sm: 4 }, py: 1 }}
-      >
-        <Grid2
-          container
-          spacing={4}
-        >
-          <Grid2 size={{ xs: 12, md: 7.5 }}>
-            <Grid2
-              container
-              spacing={2.5}
-            >
-              <Grid2 size={12}>
-                <PhotosField control={control} />
-              </Grid2>
-              <Grid2 size={12}>
-                <AppTextInput
-                  control={control}
-                  name="name"
-                  label="Name"
-                />
-              </Grid2>
-              <Grid2 size={12}>
-                <AppTextInput
-                  control={control}
-                  name="description"
-                  label="Description"
-                  multiline
-                  rows={4}
-                />
-              </Grid2>
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppComboInput
-                  control={control}
-                  name="brand"
-                  label="Brand"
-                  items={filters?.brands ?? []}
-                />
-              </Grid2>
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppComboInput
-                  control={control}
-                  name="type"
-                  label="Type"
-                  items={filters?.types ?? []}
-                />
-              </Grid2>
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppTextInput
-                  control={control}
-                  name="price"
-                  label="Price"
-                  slotProps={inDollars}
-                />
-              </Grid2>
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppTextInput
-                  control={control}
-                  name="costPrice"
-                  label="Cost price (optional)"
-                  slotProps={inDollars}
-                />
-              </Grid2>
-              <Grid2 size={12}>
-                <ProfitHint
-                  price={values.price}
-                  salePrice={values.salePrice}
-                  cost={values.costPrice}
-                />
-              </Grid2>
-              <Grid2 size={12}>
-                <AppTextInput
-                  control={control}
-                  name="salePrice"
-                  label="Sale price (optional)"
-                  slotProps={inDollars}
-                  helperText="Empty means no sale."
-                />
-              </Grid2>
-              {values.salePrice.trim() && (
-                <>
-                  <Grid2 size={{ xs: 12, sm: 6 }}>
-                    <AppTextInput
-                      control={control}
-                      name="saleStart"
-                      label="Sale starts"
-                      type="datetime-local"
-                      slotProps={dateField}
-                      helperText="Empty means at once."
-                    />
-                  </Grid2>
-                  <Grid2 size={{ xs: 12, sm: 6 }}>
-                    <AppTextInput
-                      control={control}
-                      name="saleEnd"
-                      label="Sale ends"
-                      type="datetime-local"
-                      slotProps={dateField}
-                      helperText="Empty means until you end it."
-                    />
-                  </Grid2>
-                </>
-              )}
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppTextInput
-                  control={control}
-                  name="quantityInStock"
-                  label="Quantity in stock"
-                  type="number"
-                />
-              </Grid2>
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppTextInput
-                  control={control}
-                  name="lowStockLevel"
-                  label="Low-stock level (optional)"
-                  type="number"
-                  helperText={`Reorder when this many are left. Empty means ${LOW_STOCK}.`}
-                />
-              </Grid2>
-              {isStockChanged && (
-                <Grid2 size={12}>
-                  <ReasonSelect
-                    fullWidth
-                    value={stockReason}
-                    onReasonChange={setStockReason}
-                  />
-                </Grid2>
-              )}
-              <Grid2 size={{ xs: 12, sm: 6 }}>
-                <AppTextInput
-                  control={control}
-                  name="status"
-                  label="Status"
-                  select
-                  helperText={
-                    values.status === "Live"
-                      ? "Customers can see and buy it."
-                      : "Customers can't see it yet."
-                  }
-                >
-                  <MenuItem value="Live">In the shop</MenuItem>
-                  <MenuItem value="Draft">Draft</MenuItem>
-                  <MenuItem value="Scheduled">In the shop from a date</MenuItem>
-                </AppTextInput>
-              </Grid2>
-              {values.status === "Scheduled" && (
-                <Grid2 size={{ xs: 12, sm: 6 }}>
-                  <AppTextInput
-                    control={control}
-                    name="publishAt"
-                    label="Goes into the shop"
-                    type="datetime-local"
-                    slotProps={dateField}
-                  />
-                </Grid2>
-              )}
-            </Grid2>
-          </Grid2>
-          <Grid2 size={{ xs: 12, md: 4.5 }}>
-            <ProductPreview
-              product={{
-                id: product?.id ?? 0,
-                name: values.name || "Product name",
-                description: values.description,
-                price: salePrice || normalPrice,
-                originalPrice: salePrice ? normalPrice : null,
-                pictureUrl: photo,
-                morePhotos: [],
-                type: values.type,
-                brand: values.brand,
-                quantityInStock: Number(values.quantityInStock) || 0,
-              }}
-            />
-          </Grid2>
-        </Grid2>
-      </Box>
+      <FormSections
+        sections={sections}
+        aside={
+          <ProductPreview
+            product={{
+              id: product?.id ?? 0,
+              name: values.name || "Product name",
+              description: values.description,
+              price: salePrice || normalPrice,
+              originalPrice: salePrice ? normalPrice : null,
+              pictureUrl: photo,
+              morePhotos: [],
+              type: values.type,
+              brand: values.brand,
+              quantityInStock: Number(values.quantityInStock) || 0,
+            }}
+          />
+        }
+      />
 
       <Box
         sx={{

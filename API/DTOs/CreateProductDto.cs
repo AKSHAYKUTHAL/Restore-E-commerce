@@ -51,6 +51,12 @@ public class CreateProductDto
     [LowStockLevelRange]
     public int? LowStockLevel { get; set; }
 
+    [StringLength(30)]
+    public string? Colour { get; set; }
+
+    [StringLength(100)]
+    public string? ColourGroup { get; set; }
+
     public ProductStatus Status { get; set; }
 
     // Only for scheduled products

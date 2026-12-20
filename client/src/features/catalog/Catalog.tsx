@@ -11,8 +11,15 @@ import {
 import { useState } from "react";
 import AppPagination from "../../app/shared/components/AppPagination";
 import { useAppDispatch, useAppSelector } from "../../app/store/store";
+import { countProducts } from "../../lib/productChanges";
 import { useFetchFiltersQuery, useFetchProductsQuery } from "./catalogApi";
-import { resetParams, setOrderBy, setPageNumber } from "./catalogSlice";
+import {
+  FIRST_SIZE,
+  resetParams,
+  setOrderBy,
+  setPageNumber,
+  showMore,
+} from "./catalogSlice";
 import Filters from "./Filters";
 import ProductList from "./ProductList";
 
@@ -24,7 +31,9 @@ const sortOptions = [
 ];
 
 export default function Catalog() {
-  const productParams = useAppSelector((state) => state.catalog);
+  const { isExpanded, ...productParams } = useAppSelector(
+    (state) => state.catalog,
+  );
   const { data, isFetching, isError, refetch } =
     useFetchProductsQuery(productParams);
   const { data: filtersData } = useFetchFiltersQuery();
@@ -65,12 +74,33 @@ export default function Catalog() {
         </>
       );
 
+    const items = isExpanded ? data?.items : data?.items.slice(0, FIRST_SIZE);
+    const hasMore = !!data && data.items.length > (items?.length ?? 0);
+
     return (
       <Box
         sx={{ opacity: data && isFetching ? 0.5 : 1, transition: "opacity .2s" }}
       >
-        <ProductList products={data?.items} />
-        {data && data.pagination.totalPages > 1 && (
+        <ProductList products={items} />
+        {hasMore && (
+          <Box sx={{ mt: 6, textAlign: "center" }}>
+            <Typography
+              color="text.secondary"
+              sx={{ mb: 1.5 }}
+            >
+              {items?.length} of {data.pagination.totalCount}
+            </Typography>
+            <Button
+              color="inherit"
+              variant="outlined"
+              size="large"
+              onClick={() => dispatch(showMore())}
+            >
+              Show more
+            </Button>
+          </Box>
+        )}
+        {data && !hasMore && data.pagination.totalPages > 1 && (
           <AppPagination
             metadata={data.pagination}
             onPageChange={(page) => {
@@ -94,13 +124,21 @@ export default function Catalog() {
           mb: { xs: 3, md: 5 },
         }}
       >
-        <Typography
-          variant="h2"
-          component="h1"
-          sx={{ flexGrow: 1, width: { xs: "100%", md: "auto" } }}
-        >
-          {title}
-        </Typography>
+        <Box sx={{ flexGrow: 1, width: { xs: "100%", md: "auto" } }}>
+          <Typography
+            variant="h2"
+            component="h1"
+          >
+            {title}
+          </Typography>
+          <Typography
+            role="status"
+            color="text.secondary"
+            sx={{ mt: 0.75, minHeight: "1.5em" }}
+          >
+            {data && countProducts(data.pagination.totalCount)}
+          </Typography>
+        </Box>
         <Button
           color="inherit"
           variant="outlined"

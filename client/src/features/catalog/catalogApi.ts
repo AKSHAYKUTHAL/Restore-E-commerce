@@ -42,6 +42,16 @@ export const catalogApi = createApi({
       query: () => "products/home",
       providesTags: ["Products"],
     }),
+    // In this order. What left the shop is left out
+    fetchProductList: builder.query<IProduct[], number[]>({
+      query: (ids) => `products/list?${ids.map((id) => `ids=${id}`).join("&")}`,
+      providesTags: ["Products"],
+    }),
+    // Products of other types that go with this one
+    fetchLook: builder.query<IProduct[], number>({
+      query: (id) => `products/${id}/look`,
+      providesTags: ["Products"],
+    }),
     fetchFilters: builder.query<ProductFilters, void>({
       query: () => "products/filters",
       providesTags: ["Products"],
@@ -58,5 +68,7 @@ export const {
   useFetchProductsQuery,
   useFetchFiltersQuery,
   useFetchHomeProductsQuery,
+  useFetchProductListQuery,
+  useFetchLookQuery,
   useFetchCategoriesQuery,
 } = catalogApi;

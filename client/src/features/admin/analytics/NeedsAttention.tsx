@@ -1,18 +1,13 @@
-import {
-  CheckCircleOutline,
-  ChevronRight,
-  ErrorOutline,
-  WarningAmber,
-} from "@mui/icons-material";
-import { Box, Skeleton, Typography } from "@mui/material";
+import { CheckCircleOutline } from "@mui/icons-material";
+import { Box, Paper, Skeleton, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import type { Attention } from "../../../app/models/admin";
 import LoadError from "../../../app/shared/components/LoadError";
 import { useFetchAttentionQuery } from "../adminApi";
-import Panel from "../components/Panel";
 
+// What comes after the number
 const plural = (count: number, one: string, many: string) =>
-  `${count} ${count === 1 ? one : many}`;
+  count === 1 ? one : many;
 
 const getIssues = (data: Attention) =>
   [
@@ -48,7 +43,10 @@ const getIssues = (data: Attention) =>
       text: `${plural(data.withoutCost, "product has", "products have")} no cost price`,
       to: "/admin/products?view=NoCost",
     },
-  ].filter((issue) => issue.count > 0);
+  ]
+    .filter((issue) => issue.count > 0)
+    // The urgent ones first
+    .sort((a, b) => Number(!!b.isUrgent) - Number(!!a.isUrgent));
 
 /** Things to act on now, whatever period the sales are about. */
 export default function NeedsAttention() {
@@ -61,7 +59,8 @@ export default function NeedsAttention() {
       return (
         <Skeleton
           variant="rounded"
-          height={96}
+          height={92}
+          sx={{ borderRadius: 3 }}
         />
       );
 
@@ -91,36 +90,52 @@ export default function NeedsAttention() {
           p: 0,
           m: 0,
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(min(340px, 100%), 1fr))",
-          columnGap: 4,
+          gridTemplateColumns: {
+            xs: "repeat(2, minmax(0, 1fr))",
+            sm: "repeat(auto-fit, minmax(158px, 1fr))",
+          },
+          gap: { xs: 1.5, md: 2 },
         }}
       >
-        {issues.map(({ text, to, isUrgent }) => (
+        {issues.map(({ count, text, to, isUrgent }) => (
           <li key={to}>
-            <Box
+            <Paper
               component={Link}
               to={to}
+              elevation={0}
               sx={{
-                display: "flex",
-                alignItems: "center",
-                gap: 1.5,
-                p: 1.25,
-                mx: -1.25,
-                borderRadius: 2,
+                display: "block",
+                height: "100%",
+                px: 2,
+                py: 1.5,
+                borderRadius: 3,
                 color: "inherit",
-                fontWeight: 600,
+                lineHeight: 1.35,
                 textDecoration: "none",
-                "&:hover": { bgcolor: "action.hover" },
+                transition: "box-shadow .2s",
+                "&:hover": {
+                  boxShadow: "0 14px 28px -18px rgb(4 16 40 / .7)",
+                },
               }}
             >
-              {isUrgent ? (
-                <ErrorOutline color="error" />
-              ) : (
-                <WarningAmber color="warning" />
-              )}
-              <Box sx={{ flexGrow: 1 }}>{text}</Box>
-              <ChevronRight sx={{ color: "text.secondary" }} />
-            </Box>
+              <Box
+                component="span"
+                sx={{
+                  display: "block",
+                  fontSize: "1.5rem",
+                  fontWeight: 800,
+                  color: isUrgent ? "error.main" : "warning.main",
+                }}
+              >
+                {count}
+              </Box>{" "}
+              <Box
+                component="span"
+                sx={{ fontSize: ".92rem", fontWeight: 600 }}
+              >
+                {text}
+              </Box>
+            </Paper>
           </li>
         ))}
       </Box>
@@ -128,6 +143,16 @@ export default function NeedsAttention() {
   };
 
   return (
-    <Panel title="Needs attention">{renderIssues()}</Panel>
+    <section aria-labelledby="attention-title">
+      <Typography
+        id="attention-title"
+        variant="h6"
+        component="h2"
+        sx={{ mb: 1.25 }}
+      >
+        Needs attention
+      </Typography>
+      {renderIssues()}
+    </section>
   );
 }

@@ -29,6 +29,13 @@ public class Product
     public required string Brand { get; set; }
     public int QuantityInStock { get; set; }
 
+    // Products with the same group are one model in several colours
+    [MaxLength(30)]
+    public string? Colour { get; set; }
+
+    [MaxLength(100)]
+    public string? ColourGroup { get; set; }
+
     // At or below this, admins are told to order more. Null means the usual level
     public int? LowStockLevel { get; set; }
 

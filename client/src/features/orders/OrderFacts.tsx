@@ -6,12 +6,10 @@ import { formatAddressString, formatPaymentString } from "../../lib/util";
 
 type Props = {
   order: IOrder;
-  // For admins, who need to know more
-  extra?: { label: string; value: string }[];
 };
 
 /** Who, when and how, shown on the confirmation page and the order page. */
-export default function OrderFacts({ order, extra = [] }: Props) {
+export default function OrderFacts({ order }: Props) {
   const { isPaid } = getOrderStatus(order.orderStatus);
   const facts = [
     { label: "Order", value: `#${order.id}` },
@@ -29,7 +27,6 @@ export default function OrderFacts({ order, extra = [] }: Props) {
         ]
       : []),
     { label: "Deliver to", value: formatAddressString(order.shippingAddress) },
-    ...extra,
   ];
 
   return (

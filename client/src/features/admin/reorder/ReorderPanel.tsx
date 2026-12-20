@@ -10,6 +10,8 @@ import {
   TableRow,
   TextField,
   Typography,
+  useMediaQuery,
+  type Theme,
 } from "@mui/material";
 import { format } from "date-fns";
 import { useState } from "react";
@@ -22,6 +24,7 @@ import { countProducts } from "../../../lib/productChanges";
 import { formatMoney } from "../../../lib/salesFormat";
 import { toDollars } from "../../../lib/util";
 import { findProduct, nameLink, panelTable } from "../analytics/listStyles";
+import { cardList } from "../components/listTable";
 import Panel from "../components/Panel";
 
 type Props = {
@@ -29,9 +32,6 @@ type Props = {
 };
 
 type Line = ReorderProduct & { text: string; isValid: boolean; count: number };
-
-// Phones show the product, its stock and the amount to order
-const fromTablet = { display: { xs: "none", md: "table-cell" } };
 
 const toSheet = (lines: Line[], days: number) => [
   [
@@ -64,6 +64,7 @@ const toSheet = (lines: Line[], days: number) => [
 export default function ReorderPanel({ list: { products, days } }: Props) {
   // Only what was typed, so the other suggestions stay up to date
   const [typed, setTyped] = useState<Record<number, string>>({});
+  const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
 
   if (products.length === 0)
     return (
@@ -83,6 +84,157 @@ export default function ReorderPanel({ list: { products, days } }: Props) {
   const items = ordered.reduce((sum, x) => sum + x.count, 0);
   const cost = ordered.reduce((sum, x) => sum + (x.costPrice ?? 0) * x.count, 0);
   const withoutCost = ordered.filter((x) => x.costPrice === null).length;
+
+  const renderAmount = (line: Line) => (
+    <TextField
+      size="small"
+      value={line.text}
+      onChange={(e) =>
+        setTyped({ ...typed, [line.productId]: e.target.value })
+      }
+      error={!line.isValid}
+      helperText={line.isValid ? undefined : "Whole number"}
+      slotProps={{
+        htmlInput: {
+          "aria-label": `Amount of ${line.name} to order`,
+          inputMode: "numeric",
+        },
+        formHelperText: { sx: { mx: 0.5 } },
+      }}
+      sx={{ width: 84 }}
+    />
+  );
+
+  const renderCost = (line: Line) =>
+    line.costPrice === null
+      ? "No cost price"
+      : formatMoney(line.costPrice * line.count);
+
+  const renderCards = () => (
+    <Box
+      component="ul"
+      aria-label="Products to order"
+      sx={{ ...cardList, "& > li": { ...cardList["& > li"], px: 0 } }}
+    >
+      {lines.map((line) => (
+        <li key={line.productId}>
+          <Box sx={{ display: "flex", gap: 1.5 }}>
+            <ProductPhoto
+              src={line.pictureUrl}
+              size={64}
+            />
+            <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+              <Typography
+                component={Link}
+                to={findProduct(line.name)}
+                sx={nameLink}
+              >
+                {line.name}
+              </Typography>
+              <div>
+                <StockLabel
+                  stock={line.quantityInStock}
+                  lowLevel={line.lowStockLevel}
+                />
+              </div>
+              <Typography
+                variant="body2"
+                color="text.secondary"
+              >
+                {line.recentlySold} sold in {days} days. {renderCost(line)}
+              </Typography>
+            </Box>
+            {renderAmount(line)}
+          </Box>
+        </li>
+      ))}
+    </Box>
+  );
+
+  const renderTable = () => (
+    <TableContainer>
+      <Table sx={panelTable}>
+        <TableHead>
+          <TableRow>
+            <TableCell>Product</TableCell>
+            <TableCell>Stock</TableCell>
+            <TableCell
+              align="right"
+            >
+              Low at
+            </TableCell>
+            <TableCell
+              align="right"
+            >
+              Sold in {days} days
+            </TableCell>
+            <TableCell>To order</TableCell>
+            <TableCell
+              align="right"
+            >
+              Cost
+            </TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {lines.map((line) => (
+            <TableRow key={line.productId}>
+              <TableCell>
+                <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
+                  <ProductPhoto
+                    src={line.pictureUrl}
+                    size={44}
+                  />
+                  <div>
+                    <Typography
+                      component={Link}
+                      to={findProduct(line.name)}
+                      sx={nameLink}
+                    >
+                      {line.name}
+                    </Typography>
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                    >
+                      {line.brand}, {line.type}
+                    </Typography>
+                  </div>
+                </Box>
+              </TableCell>
+              <TableCell>
+                <StockLabel
+                  stock={line.quantityInStock}
+                  lowLevel={line.lowStockLevel}
+                />
+              </TableCell>
+              <TableCell
+                align="right"
+              >
+                {line.lowStockLevel}
+              </TableCell>
+              <TableCell
+                align="right"
+              >
+                {line.recentlySold}
+              </TableCell>
+              <TableCell>
+                {renderAmount(line)}
+              </TableCell>
+              <TableCell
+                align="right"
+                sx={{
+                  fontWeight: line.costPrice === null ? undefined : 700,
+                }}
+              >
+                {renderCost(line)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </TableContainer>
+  );
 
   return (
     <Panel
@@ -116,114 +268,7 @@ export default function ReorderPanel({ list: { products, days } }: Props) {
         {days} days and still be above the low-stock level. You can change them
         before you download the list.
       </Typography>
-      <TableContainer>
-        <Table sx={panelTable}>
-          <TableHead>
-            <TableRow>
-              <TableCell>Product</TableCell>
-              <TableCell>Stock</TableCell>
-              <TableCell
-                align="right"
-                sx={fromTablet}
-              >
-                Low at
-              </TableCell>
-              <TableCell
-                align="right"
-                sx={fromTablet}
-              >
-                Sold in {days} days
-              </TableCell>
-              <TableCell>To order</TableCell>
-              <TableCell
-                align="right"
-                sx={fromTablet}
-              >
-                Cost
-              </TableCell>
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {lines.map((line) => (
-              <TableRow key={line.productId}>
-                <TableCell>
-                  <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Box sx={{ display: { xs: "none", sm: "block" } }}>
-                      <ProductPhoto
-                        src={line.pictureUrl}
-                        size={48}
-                      />
-                    </Box>
-                    <div>
-                      <Typography
-                        component={Link}
-                        to={findProduct(line.name)}
-                        sx={nameLink}
-                      >
-                        {line.name}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                      >
-                        {line.brand}, {line.type}
-                      </Typography>
-                    </div>
-                  </Box>
-                </TableCell>
-                <TableCell>
-                  <StockLabel
-                    stock={line.quantityInStock}
-                    lowLevel={line.lowStockLevel}
-                  />
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={fromTablet}
-                >
-                  {line.lowStockLevel}
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={fromTablet}
-                >
-                  {line.recentlySold}
-                </TableCell>
-                <TableCell>
-                  <TextField
-                    size="small"
-                    value={line.text}
-                    onChange={(e) =>
-                      setTyped({ ...typed, [line.productId]: e.target.value })
-                    }
-                    error={!line.isValid}
-                    helperText={line.isValid ? undefined : "Whole number"}
-                    slotProps={{
-                      htmlInput: {
-                        "aria-label": `Amount of ${line.name} to order`,
-                        inputMode: "numeric",
-                      },
-                      formHelperText: { sx: { mx: 0.5 } },
-                    }}
-                    sx={{ width: 84 }}
-                  />
-                </TableCell>
-                <TableCell
-                  align="right"
-                  sx={{
-                    ...fromTablet,
-                    fontWeight: line.costPrice === null ? undefined : 700,
-                  }}
-                >
-                  {line.costPrice === null
-                    ? "No cost price"
-                    : formatMoney(line.costPrice * line.count)}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </TableContainer>
+      {isPhone ? renderCards() : renderTable()}
     </Panel>
   );
 }

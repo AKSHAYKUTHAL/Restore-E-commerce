@@ -17,13 +17,13 @@ export default function PageHeader({ title, description, children }: Props) {
         flexWrap: "wrap",
         alignItems: "center",
         justifyContent: "space-between",
-        gap: 2,
-        mb: 3,
+        gap: 1.5,
+        mb: 2.5,
       }}
     >
       <div>
         <Typography
-          variant="h3"
+          variant="h4"
           component="h1"
         >
           {title}
@@ -31,7 +31,7 @@ export default function PageHeader({ title, description, children }: Props) {
         {description && (
           <Typography
             color="text.secondary"
-            sx={{ mt: 0.75 }}
+            sx={{ mt: 0.5 }}
           >
             {description}
           </Typography>

@@ -1,6 +1,6 @@
 import { Add } from "@mui/icons-material";
 import { Box, Chip, IconButton, Typography } from "@mui/material";
-import { useRef, type PointerEvent } from "react";
+import { useRef, useState, type PointerEvent } from "react";
 import { Link, useViewTransitionState } from "react-router-dom";
 import type { IProduct } from "../../app/models/product";
 import PriceLabel from "../../app/shared/components/PriceLabel";
@@ -8,6 +8,8 @@ import SaleChip from "../../app/shared/components/SaleChip";
 import { flyToCart } from "../../lib/flyToCart";
 import { getStockStatus } from "../../lib/stock";
 import { useAddCartItemMutation, useFetchCartQuery } from "../cart/cartApi";
+import ColourDots from "./ColourDots";
+import FavouriteButton from "./FavouriteButton";
 
 type Props = {
   product: IProduct;
@@ -34,12 +36,48 @@ export default function ProductCard({ product, morph = true }: Props) {
   });
   const hasAll = !soldOut && inCart >= stock;
 
+  const [isPointedAt, setIsPointedAt] = useState(false);
+  const [peek, setPeek] = useState<string>();
+  // Another colour, or else the second photo
+  const shown = peek ?? (isPointedAt ? product.morePhotos[0] : undefined);
+
+  // At most one, so the photo stays in sight
+  const renderLabel = () => {
+    if (soldOut)
+      return (
+        <Chip
+          size="small"
+          label={status.label}
+          color="error"
+          sx={{ fontWeight: 700 }}
+        />
+      );
+    if (product.originalPrice)
+      return (
+        <SaleChip
+          price={product.price}
+          originalPrice={product.originalPrice}
+        />
+      );
+    return (
+      product.isNew && (
+        <Chip
+          size="small"
+          label="New"
+          sx={{ bgcolor: "var(--night)", color: "#fff", fontWeight: 700 }}
+        />
+      )
+    );
+  };
+  const label = renderLabel();
+
   const handleTilt = (event: PointerEvent) => {
     if (event.pointerType !== "mouse" || !card.current) return;
     const { style } = card.current;
     const box = card.current.getBoundingClientRect();
     const x = (event.clientX - box.left) / box.width;
     const y = Math.min((event.clientY - box.top) / box.width, 1);
+    if (!isPointedAt) setIsPointedAt(true);
     style.setProperty("--ry", `${(x - 0.5) * MAX_TILT}deg`);
     style.setProperty("--rx", `${(0.5 - y) * MAX_TILT}deg`);
     style.setProperty("--mx", `${x * 100}%`);
@@ -47,6 +85,8 @@ export default function ProductCard({ product, morph = true }: Props) {
   };
 
   const resetTilt = () => {
+    setIsPointedAt(false);
+    setPeek(undefined);
     card.current?.style.removeProperty("--rx");
     card.current?.style.removeProperty("--ry");
   };
@@ -63,6 +103,10 @@ export default function ProductCard({ product, morph = true }: Props) {
       onPointerMove={handleTilt}
       onPointerLeave={resetTilt}
     >
+      <FavouriteButton
+        product={product}
+        sx={{ position: "absolute", zIndex: 2, top: 8, right: 8 }}
+      />
       <Link
         className="card__link"
         to={url}
@@ -81,39 +125,19 @@ export default function ProductCard({ product, morph = true }: Props) {
                 : undefined
             }
           />
-          <Box
-            sx={{
-              position: "absolute",
-              top: 12,
-              left: 12,
-              display: "grid",
-              justifyItems: "start",
-              gap: 0.75,
-            }}
-          >
-            {/* Plenty in stock needs no label */}
-            {status.color !== "success" && (
-              <Chip
-                size="small"
-                label={status.label}
-                color={status.color}
-                sx={{ fontWeight: 700 }}
-              />
-            )}
-            {product.originalPrice && (
-              <SaleChip
-                price={product.price}
-                originalPrice={product.originalPrice}
-              />
-            )}
-            {product.isNew && (
-              <Chip
-                size="small"
-                label="New"
-                sx={{ bgcolor: "var(--night)", color: "#fff", fontWeight: 700 }}
-              />
-            )}
-          </Box>
+          {shown && (
+            <img
+              key={shown}
+              className="card__other"
+              src={shown}
+              alt=""
+            />
+          )}
+          {label && (
+            <Box sx={{ position: "absolute", zIndex: 1, top: 12, left: 12 }}>
+              {label}
+            </Box>
+          )}
         </div>
         <Typography
           variant="h6"
@@ -123,16 +147,33 @@ export default function ProductCard({ product, morph = true }: Props) {
           {product.name}
         </Typography>
       </Link>
-      <Box sx={{ display: "flex", alignItems: "center", mt: 0.5 }}>
-        <Typography
-          color="text.secondary"
-          sx={{ flexGrow: 1 }}
-        >
-          <PriceLabel
-            price={product.price}
-            originalPrice={product.originalPrice}
+      {product.colours && product.colours.length > 0 && (
+        <Box sx={{ mt: 0.75 }}>
+          <ColourDots
+            colours={product.colours}
+            currentId={product.id}
+            onPeek={setPeek}
           />
-        </Typography>
+        </Box>
+      )}
+      <Box sx={{ display: "flex", alignItems: "flex-end", mt: 0.5 }}>
+        <Box sx={{ flexGrow: 1 }}>
+          <Typography color="text.secondary">
+            <PriceLabel
+              price={product.price}
+              originalPrice={product.originalPrice}
+            />
+          </Typography>
+          {status.color === "warning" && !hasAll && (
+            <Typography
+              variant="body2"
+              color="warning"
+              sx={{ fontWeight: 700 }}
+            >
+              {status.label}
+            </Typography>
+          )}
+        </Box>
         {!soldOut && (
           <IconButton
             aria-label={

@@ -502,7 +502,8 @@ public class AnalyticsService(StoreContext context)
                     end > days.To ? days.To : end,
                     ToCents(items.Sum(x => x.Sales)),
                     ToCents(items.Sum(x => x.Profit ?? 0)),
-                    ordersByPoint[index].Count()
+                    ordersByPoint[index].Count(),
+                    items.Sum(x => x.Quantity)
                 );
             })
             .ToList();

@@ -105,13 +105,19 @@ public class AdminController(
     [HttpGet("products/{id:int}/preview")]
     public async Task<ActionResult<ProductDto>> GetPreview(int id)
     {
+        var now = DateTime.UtcNow;
         var product = await context
             .Products.NotDeleted()
             .Where(x => x.Id == id)
-            .ProjectToDto(DateTime.UtcNow)
+            .ProjectToDto(now)
             .FirstOrDefaultAsync();
 
-        return product == null ? NotFound() : product;
+        if (product == null)
+            return NotFound();
+
+        await context.AddColours([product], now);
+
+        return product;
     }
 
     /// <summary>The products that are chosen for the home page, in order.</summary>
@@ -166,11 +172,15 @@ public class AdminController(
     {
         var query = context.Orders.Search(orderParams.SearchTerm);
 
-        if (orderParams.Status is { } status)
-            query = query.Where(x => x.OrderStatus == status);
-
         if (orderParams.Days is { } days)
             query = query.PlacedInLast(days);
+
+        var counts = await query.CountPerTab();
+
+        if (orderParams.Status is { } status)
+            query = query.Where(x => x.OrderStatus == status);
+        else if (orderParams.Problems)
+            query = query.Where(x => OrderExtensions.Problems.Contains(x.OrderStatus));
 
         var page = await PagedList<OrderDto>.ToPagedList(
             query.OrderByDescending(x => x.OrderDate).ThenByDescending(x => x.Id).ProjectToDto(),
@@ -178,7 +188,7 @@ public class AdminController(
             orderParams.PageSize
         );
 
-        return new AdminOrdersDto(page, page.Metadata);
+        return new AdminOrdersDto(page, page.Metadata, counts);
     }
 
     [HttpGet("orders/{id:int}")]

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using API.Data;
 using API.DTOs;
 using API.Entities;
 using API.RequestHelpers;
@@ -97,6 +98,8 @@ public static class ProductExtensions
                 Type = x.Product.Type,
                 Brand = x.Product.Brand,
                 QuantityInStock = x.Product.QuantityInStock,
+                Colour = x.Product.Colour,
+                ColourGroup = x.Product.ColourGroup,
                 IsNew = x.Product.PublishedAt != null && x.Product.PublishedAt > newSince,
             });
     }
@@ -132,6 +135,8 @@ public static class ProductExtensions
                 Brand = x.Product.Brand,
                 QuantityInStock = x.Product.QuantityInStock,
                 LowStockLevel = x.Product.LowStockLevel,
+                Colour = x.Product.Colour,
+                ColourGroup = x.Product.ColourGroup,
                 Status =
                     x.Product.IsDraft ? ProductStatus.Draft
                     : x.Product.PublishedAt != null && x.Product.PublishedAt > now
@@ -160,14 +165,14 @@ public static class ProductExtensions
                 .ThenByDescending(x => x.PublishedAt)
                 .ThenByDescending(x => x.Id);
 
-        Expression<Func<Product, long>> price = salesAt is { } now
-            ? x =>
-                x.SalePrice != null
-                && (x.SaleStart == null || x.SaleStart <= now)
-                && (x.SaleEnd == null || x.SaleEnd > now)
-                    ? x.SalePrice.Value
-                    : x.Price
-            : x => x.Price;
+        // Sales without an end come last
+        if (orderBy == "endingSoon")
+            return query
+                .OrderBy(x => x.SaleEnd == null)
+                .ThenBy(x => x.SaleEnd)
+                .ThenBy(x => x.Id);
+
+        var price = salesAt is { } now ? PriceAt(now) : x => x.Price;
 
         var sorted = orderBy switch
         {
@@ -183,15 +188,126 @@ public static class ProductExtensions
         return sorted.ThenBy(x => x.Id);
     }
 
+    // What a product costs at some time, for queries
+    private static Expression<Func<Product, long>> PriceAt(DateTime now) =>
+        x =>
+            x.SalePrice != null
+            && (x.SaleStart == null || x.SaleStart <= now)
+            && (x.SaleEnd == null || x.SaleEnd > now)
+                ? x.SalePrice.Value
+                : x.Price;
+
+    public static IQueryable<Product> CostsBetween(
+        this IQueryable<Product> query,
+        long? from,
+        long? to,
+        DateTime now
+    )
+    {
+        if (from == null && to == null)
+            return query;
+
+        var (lowest, highest) = (from ?? 0, to ?? long.MaxValue);
+
+        return query.Where(x =>
+            (
+                x.SalePrice != null
+                && (x.SaleStart == null || x.SaleStart <= now)
+                && (x.SaleEnd == null || x.SaleEnd > now)
+                    ? x.SalePrice
+                    : x.Price
+            ) >= lowest
+            && (
+                x.SalePrice != null
+                && (x.SaleStart == null || x.SaleStart <= now)
+                && (x.SaleEnd == null || x.SaleEnd > now)
+                    ? x.SalePrice
+                    : x.Price
+            ) <= highest
+        );
+    }
+
+    /// <summary>
+    /// Keeps one product of each colour group: the first, or the latest. Call this after
+    /// filtering, so a model shows up when any of its colours matches.
+    /// </summary>
+    public static IQueryable<Product> OnePerModel(
+        this IQueryable<Product> query,
+        bool latest = false
+    ) =>
+        latest
+            ? query.Where(x =>
+                x.ColourGroup == null
+                || !query.Any(other => other.ColourGroup == x.ColourGroup && other.Id > x.Id)
+            )
+            : query.Where(x =>
+                x.ColourGroup == null
+                || !query.Any(other => other.ColourGroup == x.ColourGroup && other.Id < x.Id)
+            );
+
+    /// <summary>Adds the other colours that are in the shop.</summary>
+    public static async Task AddColours(
+        this StoreContext context,
+        IReadOnlyCollection<ProductDto> products,
+        DateTime now
+    )
+    {
+        var groups = products.Select(x => x.ColourGroup).OfType<string>().Distinct().ToList();
+
+        if (groups.Count == 0)
+            return;
+
+        var colours = (
+            await context
+                .Products.InShop(now)
+                .Where(x => x.ColourGroup != null && groups.Contains(x.ColourGroup))
+                .OrderBy(x => x.Id)
+                .Select(x => new { x.ColourGroup, x.Id, x.Name, x.Colour, x.PictureUrl })
+                .ToListAsync()
+        ).ToLookup(
+            x => x.ColourGroup!,
+            x => new ProductColourDto(x.Id, x.Name, x.Colour, x.PictureUrl),
+            StringComparer.OrdinalIgnoreCase
+        );
+
+        foreach (var product in products.Where(x => x.ColourGroup != null))
+        {
+            var found = colours[product.ColourGroup!].ToList();
+            product.Colours = found.Count > 1 ? found : [];
+        }
+    }
+
     public static async Task<ProductFiltersDto> GetFilters(
         this IQueryable<Product> query,
         DateTime now
-    ) =>
-        new(
-            await query.Select(x => x.Brand).Distinct().ToListAsync(),
-            await query.Select(x => x.Type).Distinct().ToListAsync(),
-            await query.OnSale(now).AnyAsync()
+    )
+    {
+        // As many as the catalog shows, where each model is there once
+        var models = query.OnePerModel();
+        var brands = await models
+            .GroupBy(x => x.Brand)
+            .OrderBy(x => x.Key)
+            .Select(x => new FilterCountDto(x.Key, x.Count()))
+            .ToListAsync();
+        var types = await models
+            .GroupBy(x => x.Type)
+            .OrderBy(x => x.Key)
+            .Select(x => new FilterCountDto(x.Key, x.Count()))
+            .ToListAsync();
+        var onSale = await query.OnSale(now).OnePerModel().CountAsync();
+        var prices = query.Select(PriceAt(now)).Select(x => (long?)x);
+
+        return new(
+            [.. brands.Select(x => x.Name)],
+            [.. types.Select(x => x.Name)],
+            onSale > 0,
+            brands,
+            types,
+            onSale,
+            await prices.MinAsync() ?? 0,
+            await prices.MaxAsync() ?? 0
         );
+    }
 
     public static IQueryable<Product> Search(this IQueryable<Product> query, string? searchTerm)
     {

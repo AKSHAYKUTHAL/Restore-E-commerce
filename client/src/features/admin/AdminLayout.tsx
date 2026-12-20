@@ -1,15 +1,39 @@
-import { Close, Menu as MenuIcon } from "@mui/icons-material";
+import { Close, Menu as MenuIcon, Search } from "@mui/icons-material";
 import { Box, Drawer, IconButton } from "@mui/material";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import LoadingBar from "../../app/layout/LoadingBar";
 import AdminNav from "./AdminNav";
+import QuickSearch from "./search/QuickSearch";
 
-const NAV_WIDTH = 256;
+const NAV_WIDTH = 240;
+const SMALL_NAV_WIDTH = 76;
+const SMALL_NAV = "smallAdminMenu";
 
 /** The admin area has its own frame, without the menu and footer of the shop. */
 export default function AdminLayout() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [isSmall, setIsSmall] = useState(
+    () => localStorage.getItem(SMALL_NAV) === "true",
+  );
+
+  const resize = () => {
+    localStorage.setItem(SMALL_NAV, String(!isSmall));
+    setIsSmall(!isSmall);
+  };
+
+  useEffect(() => {
+    const handleKey = (event: KeyboardEvent) => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k")
+        return;
+      // Otherwise the browser goes to its address bar
+      event.preventDefault();
+      setSearchOpen(true);
+    };
+    window.addEventListener("keydown", handleKey);
+    return () => window.removeEventListener("keydown", handleKey);
+  }, []);
 
   return (
     <Box sx={{ display: { lg: "flex" } }}>
@@ -23,13 +47,17 @@ export default function AdminLayout() {
           flexShrink: 0,
           position: "sticky",
           top: 0,
-          width: NAV_WIDTH,
+          width: isSmall ? SMALL_NAV_WIDTH : NAV_WIDTH,
           height: "100vh",
           overflowY: "auto",
           bgcolor: "var(--night)",
         }}
       >
-        <AdminNav />
+        <AdminNav
+          isSmall={isSmall}
+          onResize={resize}
+          onSearch={() => setSearchOpen(true)}
+        />
       </Box>
 
       <Box
@@ -75,6 +103,14 @@ export default function AdminLayout() {
             Admin
           </Box>
         </Box>
+        <IconButton
+          color="inherit"
+          aria-label="Search everything"
+          onClick={() => setSearchOpen(true)}
+          sx={{ ml: "auto" }}
+        >
+          <Search />
+        </IconButton>
       </Box>
       <Drawer
         open={menuOpen}
@@ -90,7 +126,13 @@ export default function AdminLayout() {
         >
           <Close />
         </IconButton>
-        <AdminNav onNavigate={() => setMenuOpen(false)} />
+        <AdminNav
+          onNavigate={() => setMenuOpen(false)}
+          onSearch={() => {
+            setMenuOpen(false);
+            setSearchOpen(true);
+          }}
+        />
       </Drawer>
 
       <Box
@@ -100,8 +142,8 @@ export default function AdminLayout() {
           // Lets wide tables scroll or shorten instead of widening the page
           minWidth: 0,
           minHeight: "100vh",
-          px: { xs: "var(--gutter)", lg: 5 },
-          pt: { xs: 3.5, lg: 5 },
+          px: { xs: "var(--gutter)", lg: 4 },
+          pt: { xs: 2.5, lg: 3.5 },
           pb: 8,
         }}
       >
@@ -109,6 +151,7 @@ export default function AdminLayout() {
           <Outlet />
         </Box>
       </Box>
+      {searchOpen && <QuickSearch onClose={() => setSearchOpen(false)} />}
     </Box>
   );
 }

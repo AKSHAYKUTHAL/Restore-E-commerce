@@ -16,7 +16,7 @@ export default function Panel({ title, description, action, children }: Props) {
       elevation={0}
       component="section"
       aria-label={title}
-      sx={{ p: { xs: 2.5, md: 3.5 }, borderRadius: 3, minWidth: 0 }}
+      sx={{ p: { xs: 2.5, md: 3 }, borderRadius: 3, minWidth: 0 }}
     >
       <Box
         sx={{

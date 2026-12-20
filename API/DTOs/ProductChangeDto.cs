@@ -58,6 +58,13 @@ public class ProductChangeDto
 
     public bool RemoveLowStockLevel { get; set; }
 
+    // Empty text removes these
+    [StringLength(30)]
+    public string? Colour { get; set; }
+
+    [StringLength(100)]
+    public string? ColourGroup { get; set; }
+
     // The first one is the main photo
     [PhotoLinks]
     public List<string>? Photos { get; set; }

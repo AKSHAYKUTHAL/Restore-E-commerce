@@ -1,23 +1,6 @@
 import {
-  ContentCopy,
-  DeleteOutline,
-  Edit,
-  History,
-  MoreVert,
-  RestoreFromTrash,
-  Storefront,
-  Visibility,
-  VisibilityOff,
-} from "@mui/icons-material";
-import {
   Box,
-  Button,
   Checkbox,
-  Chip,
-  IconButton,
-  ListItemIcon,
-  Menu,
-  MenuItem,
   Table,
   TableBody,
   TableCell,
@@ -25,18 +8,18 @@ import {
   TableHead,
   TableRow,
   TableSortLabel,
-  Tooltip,
   Typography,
 } from "@mui/material";
-import { useState } from "react";
-import { Link } from "react-router-dom";
 import type { IAdminProduct } from "../../../app/models/admin";
 import ProductPhoto from "../../../app/shared/components/ProductPhoto";
+import StatusLabel from "../../../app/shared/components/StatusLabel";
 import StockLabel from "../../../app/shared/components/StockLabel";
 import { describeStatus, getCurrentPrice } from "../../../lib/merchandising";
 import { currencyFormat } from "../../../lib/util";
+import { listTable } from "../components/listTable";
 import CostEditor from "./CostEditor";
 import PriceEditor from "./PriceEditor";
+import ProductMenu, { type ProductActions } from "./ProductMenu";
 import StockEditor from "./StockEditor";
 
 type Props = {
@@ -46,16 +29,8 @@ type Props = {
   selected: number[];
   onSelect: (ids: number[]) => void;
   onSort: (orderBy: string) => void;
-  onEdit: (product: IAdminProduct) => void;
-  onDuplicate: (product: IAdminProduct) => void;
-  onDelete: (product: IAdminProduct) => void;
-  onHistory: (product: IAdminProduct) => void;
-  onRestore: (product: IAdminProduct) => void;
-  onStatus: (product: IAdminProduct, status: "Live" | "Draft") => void;
+  actions: ProductActions;
 };
-
-// Phones show the price below the name instead
-const fromTablet = { display: { xs: "none", md: "table-cell" } };
 
 export default function ProductTable({
   products,
@@ -63,17 +38,8 @@ export default function ProductTable({
   selected,
   onSelect,
   onSort,
-  onEdit,
-  onDuplicate,
-  onDelete,
-  onHistory,
-  onRestore,
-  onStatus,
+  actions,
 }: Props) {
-  const [menu, setMenu] = useState<{
-    anchor: HTMLElement;
-    product: IAdminProduct;
-  }>();
   const pageIds = products.map((x) => x.id);
   const tickedHere = pageIds.filter((id) => selected.includes(id)).length;
   const isPageTicked = tickedHere === pageIds.length;
@@ -99,61 +65,10 @@ export default function ProductTable({
     );
   };
 
-  const renderMenu = ({ anchor, product }: NonNullable<typeof menu>) => {
-    const isLive = product.status === "Live";
-    const items = [
-      {
-        label: isLive ? "Hide from the shop" : "Put in the shop now",
-        icon: isLive ? VisibilityOff : Storefront,
-        action: () => onStatus(product, isLive ? "Draft" : "Live"),
-      },
-      { label: "Stock history", icon: History, action: () => onHistory(product) },
-      { label: "Duplicate", icon: ContentCopy, action: () => onDuplicate(product) },
-      { label: "Delete", icon: DeleteOutline, action: () => onDelete(product) },
-    ];
-
-    return (
-      <Menu
-        open
-        anchorEl={anchor}
-        onClose={() => setMenu(undefined)}
-      >
-        <MenuItem
-          component={Link}
-          to={`/preview/${product.id}`}
-        >
-          <ListItemIcon>
-            <Visibility fontSize="small" />
-          </ListItemIcon>
-          See as a customer
-        </MenuItem>
-        {items.map(({ label, icon: Icon, action }) => (
-          <MenuItem
-            key={label}
-            onClick={() => {
-              setMenu(undefined);
-              action();
-            }}
-          >
-            <ListItemIcon>
-              <Icon fontSize="small" />
-            </ListItemIcon>
-            {label}
-          </MenuItem>
-        ))}
-      </Menu>
-    );
-  };
-
   return (
     <TableContainer>
-      {menu && renderMenu(menu)}
       <Table
-        sx={{
-          "& td, & th": { borderColor: "divider", px: { xs: 1, sm: 2 } },
-          "& tbody tr:last-child td": { border: 0 },
-          "& tbody tr:hover": { bgcolor: "action.hover" },
-        }}
+        sx={listTable}
       >
         <TableHead>
           <TableRow>
@@ -170,19 +85,16 @@ export default function ProductTable({
             <TableCell>{renderSortLabel("Product", "name")}</TableCell>
             <TableCell
               align="right"
-              sx={fromTablet}
             >
               {renderSortLabel("Price", "price")}
             </TableCell>
             <TableCell
               align="right"
-              sx={fromTablet}
             >
               Cost
             </TableCell>
             <TableCell
               align="right"
-              sx={fromTablet}
             >
               Profit
             </TableCell>
@@ -210,12 +122,10 @@ export default function ProductTable({
                 </TableCell>
                 <TableCell>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
-                    <Box sx={{ display: { xs: "none", sm: "block" } }}>
-                      <ProductPhoto
-                        src={product.pictureUrl}
-                        size={56}
-                      />
-                    </Box>
+                    <ProductPhoto
+                      src={product.pictureUrl}
+                      size={44}
+                    />
                     <div>
                       <Typography sx={{ fontWeight: 700, lineHeight: 1.3 }}>
                         {name}
@@ -227,29 +137,22 @@ export default function ProductTable({
                         {product.brand}, {product.type}
                       </Typography>
                       {product.status !== "Live" && (
-                        <Chip
-                          size="small"
-                          variant="outlined"
+                        <StatusLabel
+                          color={
+                            product.status === "Draft" ? "neutral" : "info"
+                          }
                           label={describeStatus(
                             product.status,
                             product.publishAt,
                           )}
-                          sx={{ mt: 0.5, fontWeight: 700 }}
+                          sx={{ mt: 0.5 }}
                         />
                       )}
-                      <Box sx={{ display: { md: "none" } }}>
-                        {isDeleted ? (
-                          currencyFormat(price)
-                        ) : (
-                          <PriceEditor product={product} />
-                        )}
-                      </Box>
                     </div>
                   </Box>
                 </TableCell>
                 <TableCell
                   align="right"
-                  sx={fromTablet}
                 >
                   {isDeleted ? (
                     currencyFormat(price)
@@ -259,7 +162,6 @@ export default function ProductTable({
                 </TableCell>
                 <TableCell
                   align="right"
-                  sx={fromTablet}
                 >
                   {isDeleted ? (
                     costPrice !== null && currencyFormat(costPrice)
@@ -270,7 +172,6 @@ export default function ProductTable({
                 <TableCell
                   align="right"
                   sx={{
-                    ...fromTablet,
                     ...(profit !== null && profit < 0 && { color: "error.main" }),
                   }}
                 >
@@ -283,39 +184,14 @@ export default function ProductTable({
                     <StockEditor product={product} />
                   )}
                 </TableCell>
-                <TableCell align="right">
-                  {isDeleted ? (
-                    <Button
-                      color="inherit"
-                      startIcon={<RestoreFromTrash />}
-                      aria-label={`Restore ${name}`}
-                      onClick={() => onRestore(product)}
-                    >
-                      Restore
-                    </Button>
-                  ) : (
-                    <Box sx={{ whiteSpace: { sm: "nowrap" } }}>
-                      <Tooltip title="Edit">
-                        <IconButton
-                          aria-label={`Edit ${name}`}
-                          onClick={() => onEdit(product)}
-                        >
-                          <Edit />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="More">
-                        <IconButton
-                          aria-label={`More for ${name}`}
-                          aria-haspopup="menu"
-                          onClick={(e) =>
-                            setMenu({ anchor: e.currentTarget, product })
-                          }
-                        >
-                          <MoreVert />
-                        </IconButton>
-                      </Tooltip>
-                    </Box>
-                  )}
+                <TableCell
+                  align="right"
+                  sx={{ whiteSpace: "nowrap" }}
+                >
+                  <ProductMenu
+                    product={product}
+                    actions={actions}
+                  />
                 </TableCell>
               </TableRow>
             );

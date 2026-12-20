@@ -1,4 +1,4 @@
-import { Chip } from "@mui/material";
+import StatusLabel from "../../app/shared/components/StatusLabel";
 import { getOrderStatus } from "../../lib/orderStatus";
 
 type Props = {
@@ -9,11 +9,9 @@ export default function OrderStatusChip({ status }: Props) {
   const { label, color } = getOrderStatus(status);
 
   return (
-    <Chip
+    <StatusLabel
       label={label}
       color={color}
-      size="small"
-      sx={{ fontWeight: 700 }}
     />
   );
 }

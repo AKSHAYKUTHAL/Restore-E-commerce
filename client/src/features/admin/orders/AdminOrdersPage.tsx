@@ -3,39 +3,40 @@ import {
   Button,
   Paper,
   Skeleton,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
   Typography,
+  useMediaQuery,
+  type Theme,
 } from "@mui/material";
-import { format } from "date-fns";
-import { Link, useNavigate } from "react-router-dom";
 import AppPagination from "../../../app/shared/components/AppPagination";
-import ChoiceChips from "../../../app/shared/components/ChoiceChips";
-import FilterSelect from "../../../app/shared/components/FilterSelect";
 import LoadError from "../../../app/shared/components/LoadError";
-import SearchField from "../../../app/shared/components/SearchField";
 import { useUrlFilters } from "../../../lib/hooks/useUrlFilters";
 import { getOrderStatus, orderStatuses } from "../../../lib/orderStatus";
-import { currencyFormat } from "../../../lib/util";
-import OrderStatusChip from "../../orders/OrderStatusChip";
 import { useFetchAdminOrdersQuery } from "../adminApi";
+import ListToolbar from "../components/ListToolbar";
 import PageHeader from "../components/PageHeader";
+import ViewTabs from "../components/ViewTabs";
+import OrderCards from "./OrderCards";
+import OrderTable from "./OrderTable";
 
 const PAGE_SIZE = 15;
 
 const defaults = { search: "", status: "", days: "" };
 
+const PROBLEMS = "Problems";
+const problems = ["Pending", "PaymentFailed", "PaymentMismatch"];
+// The other ones have their own tab
+const statusFilters = [...problems, "Refunded"];
+
 const statusOptions = [
-  { value: "", label: "All" },
-  ...orderStatuses.map((status) => ({
+  { value: "", label: "Any status" },
+  ...statusFilters.map((status) => ({
     value: status,
     label: getOrderStatus(status).label,
   })),
 ];
+
+const isKnownStatus = (status: string) =>
+  status === PROBLEMS || orderStatuses.includes(status);
 
 const dayOptions = [
   { value: "", label: "Any time" },
@@ -48,28 +49,34 @@ const dayOptions = [
 const known = (options: { value: string }[], value: string) =>
   options.some((x) => x.value === value) ? value : "";
 
-// Phones show these below the order number instead
-const fromTablet = { display: { xs: "none", md: "table-cell" } };
-
 export default function AdminOrdersPage() {
   const { filters, pageNumber, setFilters, setPageNumber, reset } =
     useUrlFilters(defaults);
-  const status = known(statusOptions, filters.status);
+  const status = isKnownStatus(filters.status) ? filters.status : "";
+  const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
   const days = known(dayOptions, filters.days);
-  const navigate = useNavigate();
 
   // Payments are confirmed in the background, so always ask for the latest status
   const { data, currentData, isLoading, isFetching, isError, refetch } =
     useFetchAdminOrdersQuery(
       {
         searchTerm: filters.search,
-        status,
+        status: status === PROBLEMS ? "" : status,
+        problems: status === PROBLEMS,
         days,
         pageNumber,
         pageSize: PAGE_SIZE,
       },
       { refetchOnMountOrArgChange: true },
     );
+
+  // A filter for one kind of problem stays on the tab of all problems
+  const tab = problems.includes(status)
+    ? PROBLEMS
+    : status === "Refunded"
+      ? ""
+      : status;
+  const counts = data?.counts;
 
   const renderOrders = () => {
     if (isLoading)
@@ -111,95 +118,11 @@ export default function AdminOrdersPage() {
         aria-busy={!currentData}
         sx={{ opacity: currentData ? 1 : 0.5, transition: "opacity .2s" }}
       >
-        <TableContainer>
-          <Table
-            sx={{
-              "& td, & th": { borderColor: "divider" },
-              "& tbody tr:last-child td": { border: 0 },
-              "& tbody tr:hover": { bgcolor: "action.hover" },
-            }}
-          >
-            <TableHead>
-              <TableRow>
-                <TableCell>Order</TableCell>
-                <TableCell sx={fromTablet}>Placed</TableCell>
-                <TableCell sx={fromTablet}>Customer</TableCell>
-                <TableCell
-                  align="right"
-                  sx={fromTablet}
-                >
-                  Items
-                </TableCell>
-                <TableCell align="right">Total</TableCell>
-                <TableCell>Status</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {data.items.map((order) => {
-                const placed = format(order.orderDate, "d MMM yyyy, HH:mm");
-                const url = `/admin/orders/${order.id}`;
-                return (
-                  <TableRow
-                    key={order.id}
-                    // The link is for keyboards, and this makes the whole row clickable
-                    onClick={() => navigate(url)}
-                    sx={{ cursor: "pointer" }}
-                  >
-                    <TableCell>
-                      <Box
-                        component={Link}
-                        to={url}
-                        onClick={(e) => e.stopPropagation()}
-                        sx={{ color: "inherit", fontWeight: 700 }}
-                      >
-                        #{order.id}
-                      </Box>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                        sx={{
-                          display: { md: "none" },
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {placed}
-                        <br />
-                        {order.buyerEmail}
-                      </Typography>
-                    </TableCell>
-                    <TableCell sx={fromTablet}>{placed}</TableCell>
-                    <TableCell sx={fromTablet}>
-                      <Typography sx={{ fontWeight: 600 }}>
-                        {order.shippingAddress.name}
-                      </Typography>
-                      <Typography
-                        variant="body2"
-                        color="text.secondary"
-                      >
-                        {order.buyerEmail}
-                      </Typography>
-                    </TableCell>
-                    <TableCell
-                      align="right"
-                      sx={fromTablet}
-                    >
-                      {order.orderItems.reduce((sum, x) => sum + x.quantity, 0)}
-                    </TableCell>
-                    <TableCell
-                      align="right"
-                      sx={{ fontWeight: 700 }}
-                    >
-                      {currencyFormat(order.total)}
-                    </TableCell>
-                    <TableCell>
-                      <OrderStatusChip status={order.orderStatus} />
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </TableContainer>
+        {isPhone ? (
+          <OrderCards orders={data.items} />
+        ) : (
+          <OrderTable orders={data.items} />
+        )}
         <Box sx={{ display: "flow-root", px: { xs: 2, sm: 3 } }}>
           <AppPagination
             metadata={data.pagination}
@@ -215,31 +138,43 @@ export default function AdminOrdersPage() {
       <PageHeader title="Orders" />
       <Paper
         elevation={0}
-        sx={{ borderRadius: 3 }}
+        sx={{ borderRadius: 3, overflow: "clip" }}
       >
-        <Box sx={{ display: "grid", gap: 2.5, p: { xs: 2, sm: 3 } }}>
-        <ChoiceChips
-          label="Status"
-          value={status}
-          options={statusOptions}
+        <ViewTabs
+          label="Orders by status"
+          value={tab}
+          options={[
+            { value: "", label: "All", count: counts?.all },
+            {
+              value: "PaymentReceived",
+              label: "To ship",
+              count: counts?.toShip,
+            },
+            { value: "Shipped", label: "Shipped", count: counts?.shipped },
+            {
+              value: "Delivered",
+              label: "Delivered",
+              count: counts?.delivered,
+            },
+            { value: PROBLEMS, label: "Problems", count: counts?.problems },
+          ]}
           onChange={(value) => setFilters({ status: value })}
         />
-        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
-          <Box sx={{ flex: "1 1 260px" }}>
-            <SearchField
-              label="Search by order number, name or email"
-              value={filters.search}
-              onSearch={(search) => setFilters({ search })}
-            />
-          </Box>
-          <FilterSelect
-            label="Placed"
-            value={days}
-            options={dayOptions}
-            onChange={(value) => setFilters({ days: value })}
-          />
-        </Box>
-      </Box>
+        <ListToolbar
+          searchLabel="Search by order number, name or email"
+          search={filters.search}
+          onSearch={(search) => setFilters({ search })}
+          filters={[
+            {
+              key: "status",
+              label: "Status",
+              value: statusFilters.includes(status) ? status : "",
+              options: statusOptions,
+            },
+            { key: "days", label: "Placed", value: days, options: dayOptions },
+          ]}
+          onFilter={setFilters}
+        />
         {renderOrders()}
       </Paper>
     </>

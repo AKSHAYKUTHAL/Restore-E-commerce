@@ -199,6 +199,12 @@ public class BulkProductsService(StoreContext context)
                 change.LoadedQuantity ?? product.QuantityInStock
             );
 
+        if (change.Colour != null)
+            product.Colour = ProductRules.TrimToNull(change.Colour);
+
+        if (change.ColourGroup != null)
+            product.ColourGroup = ProductRules.TrimToNull(change.ColourGroup);
+
         if (change.Photos != null)
             product.SetPhotos([.. change.Photos.Distinct().Select(x => photos[x])]);
 

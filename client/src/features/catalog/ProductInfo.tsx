@@ -2,12 +2,11 @@ import { Add, Remove } from "@mui/icons-material";
 import {
   Box,
   Button,
-  ButtonBase,
   Grid2,
   IconButton,
   Typography,
 } from "@mui/material";
-import { useRef, useState, type PointerEvent } from "react";
+import { useRef, useState } from "react";
 import { setCartOpen } from "../../app/layout/uiSlice";
 import type { IProduct } from "../../app/models/product";
 import PriceLabel from "../../app/shared/components/PriceLabel";
@@ -23,6 +22,10 @@ import {
   useFetchCartQuery,
   useRemoveCartItemMutation,
 } from "../cart/cartApi";
+import ColourDots from "./ColourDots";
+import DeliveryFacts from "./DeliveryFacts";
+import FavouriteButton from "./FavouriteButton";
+import PhotoGallery from "./PhotoGallery";
 
 type Props = {
   product: IProduct;
@@ -39,11 +42,6 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
   const { data: cart } = useFetchCartQuery();
   const photo = useRef<HTMLImageElement>(null);
   const [quantity, setQuantity] = useState(1);
-  const [shownPhoto, setShownPhoto] = useState(product.pictureUrl);
-
-  const photos = [product.pictureUrl, ...product.morePhotos];
-  // The chosen one can be gone after an admin changed the photos
-  const mainPhoto = photos.includes(shownPhoto) ? shownPhoto : photos[0];
 
   const inCart =
     cart?.items.find((x) => x.productId === product.id)?.quantity ?? 0;
@@ -52,20 +50,84 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
 
   const limitMessage = getLimitMessage(stock, inCart);
 
-  const handleZoom = (event: PointerEvent<HTMLDivElement>) => {
-    const { style } = event.currentTarget;
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = ((event.clientX - box.left) / box.width) * 100;
-    const y = ((event.clientY - box.top) / box.height) * 100;
-    style.setProperty("--mx", `${x}%`);
-    style.setProperty("--my", `${y}%`);
-  };
-
   const handleAdd = () => {
     flyToCart(photo.current);
     addCartItem({ product, quantity });
     setQuantity(1);
   };
+
+  const renderBuying = () =>
+    inCart > 0 && !isPreview ? (
+      <>
+        <Typography
+          variant="h6"
+          component="h2"
+          sx={{ mb: 1.25 }}
+        >
+          In your cart
+        </Typography>
+        <Box sx={{ display: "flex", gap: { xs: 1.5, md: 2 } }}>
+          {/* Changes the cart straight away */}
+          <QuantityStepper
+            label="Quantity in your cart"
+            value={inCart}
+            canDecrease={!isUpdating}
+            canIncrease={!isUpdating && inCart < stock}
+            onDecrease={() =>
+              removeCartItem({ productId: product.id, quantity: 1 })
+            }
+            onIncrease={() => addCartItem({ product, quantity: 1 })}
+          />
+          <Button
+            variant="contained"
+            size="large"
+            onClick={() => dispatch(setCartOpen(true))}
+            sx={{
+                  flexGrow: 1,
+                  maxWidth: { sm: 380 },
+                  px: { xs: 1.5, sm: 4 },
+                  whiteSpace: "nowrap",
+                }}
+          >
+            View cart
+          </Button>
+        </Box>
+        <Typography
+          role="status"
+          color={inCart > stock ? "error" : "warning"}
+          sx={{ mt: { xs: 0.5, md: 2 }, fontWeight: 700 }}
+        >
+          {limitMessage}
+        </Typography>
+      </>
+    ) : (
+      stock > 0 && (
+        <Box sx={{ display: "flex", gap: { xs: 1.5, md: 2 } }}>
+          <QuantityStepper
+            label="Quantity"
+            value={quantity}
+            canDecrease={quantity > 1}
+            canIncrease={quantity < stock}
+            onDecrease={() => setQuantity((q) => q - 1)}
+            onIncrease={() => setQuantity((q) => q + 1)}
+          />
+          <Button
+            variant="contained"
+            size="large"
+            disabled={isUpdating || isPreview}
+            onClick={handleAdd}
+            sx={{
+                  flexGrow: 1,
+                  maxWidth: { sm: 380 },
+                  px: { xs: 1.5, sm: 4 },
+                  whiteSpace: "nowrap",
+                }}
+          >
+            Add to cart, {currencyFormat(product.price * quantity)}
+          </Button>
+        </Box>
+      )
+    );
 
   return (
     <Grid2
@@ -74,65 +136,27 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
       alignItems="center"
     >
       <Grid2 size={{ xs: 12, md: 6 }}>
-        <div
-          className="zoom"
-          onPointerMove={handleZoom}
-        >
-          <img
-            ref={photo}
-            src={mainPhoto}
-            alt={product.name}
-            style={{ viewTransitionName: "product-image" }}
-          />
-        </div>
-        {photos.length > 1 && (
-          <Box
-            role="group"
-            aria-label="Photos"
-            sx={{
-              display: "grid",
-              gridTemplateColumns: "repeat(6, minmax(0, 1fr))",
-              gap: { xs: 1, sm: 1.5 },
-              mt: 1.5,
-            }}
-          >
-            {photos.map((url, index) => (
-              <ButtonBase
-                key={url}
-                aria-label={`Photo ${index + 1} of ${photos.length}`}
-                aria-pressed={url === mainPhoto}
-                onClick={() => setShownPhoto(url)}
-                sx={{
-                  aspectRatio: "1",
-                  overflow: "hidden",
-                  borderRadius: 2,
-                  border: 3,
-                  borderColor:
-                    url === mainPhoto ? "text.primary" : "transparent",
-                  "& img": {
-                    width: "100%",
-                    height: "100%",
-                    objectFit: "cover",
-                  },
-                }}
-              >
-                <img
-                  src={url}
-                  alt=""
-                />
-              </ButtonBase>
-            ))}
-          </Box>
-        )}
+        <PhotoGallery
+          photos={[product.pictureUrl, ...product.morePhotos]}
+          name={product.name}
+          photoRef={photo}
+        />
       </Grid2>
 
       <Grid2 size={{ xs: 12, md: 6 }}>
-        <Typography
-          variant="h2"
-          component="h1"
-        >
-          {product.name}
-        </Typography>
+        <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2 }}>
+          <Typography
+            variant="h2"
+            component="h1"
+            sx={{ flexGrow: 1 }}
+          >
+            {product.name}
+          </Typography>
+          <FavouriteButton
+            product={product}
+            sx={{ mt: 0.5, border: "1px solid rgb(128 140 160 / .5)" }}
+          />
+        </Box>
         <Box
           sx={{
             display: "flex",
@@ -167,6 +191,20 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
           {product.description}
         </Typography>
 
+        {product.colours && product.colours.length > 0 && (
+          <Box sx={{ mt: 3 }}>
+            <Typography sx={{ mb: 0.75 }}>
+              Colour: <strong>{product.colour ?? "Other"}</strong>
+            </Typography>
+            <ColourDots
+              colours={product.colours}
+              currentId={product.id}
+              size={30}
+              max={20}
+            />
+          </Box>
+        )}
+
         <Box
           component="dl"
           sx={{
@@ -188,67 +226,25 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
           </dd>
         </Box>
 
-        {inCart > 0 && !isPreview ? (
-          <>
-            <Typography
-              variant="h6"
-              component="h2"
-              sx={{ mb: 1.25 }}
-            >
-              In your cart
-            </Typography>
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
-              {/* Changes the cart straight away */}
-              <QuantityStepper
-                label="Quantity in your cart"
-                value={inCart}
-                canDecrease={!isUpdating}
-                canIncrease={!isUpdating && inCart < stock}
-                onDecrease={() =>
-                  removeCartItem({ productId: product.id, quantity: 1 })
-                }
-                onIncrease={() => addCartItem({ product, quantity: 1 })}
-              />
-              <Button
-                variant="contained"
-                size="large"
-                onClick={() => dispatch(setCartOpen(true))}
-                sx={{ flexGrow: 1, maxWidth: 380 }}
-              >
-                View cart
-              </Button>
-            </Box>
-            <Typography
-              role="status"
-              color={inCart > stock ? "error" : "warning"}
-              sx={{ mt: 2, minHeight: "1.5em", fontWeight: 700 }}
-            >
-              {limitMessage}
-            </Typography>
-          </>
-        ) : (
-          stock > 0 && (
-            <Box sx={{ display: "flex", flexWrap: "wrap", gap: 2 }}>
-              <QuantityStepper
-                label="Quantity"
-                value={quantity}
-                canDecrease={quantity > 1}
-                canIncrease={quantity < stock}
-                onDecrease={() => setQuantity((q) => q - 1)}
-                onIncrease={() => setQuantity((q) => q + 1)}
-              />
-              <Button
-                variant="contained"
-                size="large"
-                disabled={isUpdating || isPreview}
-                onClick={handleAdd}
-                sx={{ flexGrow: 1, maxWidth: 380 }}
-              >
-                Add to cart, {currencyFormat(product.price * quantity)}
-              </Button>
-            </Box>
-          )
+        {/* On phones it stays at the bottom of the screen until its place is reached */}
+        {(stock > 0 || inCart > 0) && (
+          <Box
+            sx={{
+              position: { xs: "sticky", md: "static" },
+              zIndex: 2,
+              bottom: 0,
+              mx: { xs: "calc(var(--gutter) * -1)", md: 0 },
+              px: { xs: "var(--gutter)", md: 0 },
+              py: { xs: 1.5, md: 0 },
+              bgcolor: "background.default",
+              borderTop: { xs: 1, md: 0 },
+              borderColor: "divider",
+            }}
+          >
+            {renderBuying()}
+          </Box>
         )}
+        <DeliveryFacts />
       </Grid2>
     </Grid2>
   );

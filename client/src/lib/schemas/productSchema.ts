@@ -72,6 +72,11 @@ export const productSchema = z
         .max(199, "Low-stock level can't be above 199")
         .optional(),
     ),
+    colour: z.string().trim().max(30, "Colour can be at most 30 characters"),
+    colourGroup: z
+      .string()
+      .trim()
+      .max(100, "Colour group can be at most 100 characters"),
     status: z.enum(["Live", "Draft", "Scheduled"]),
     publishAt: moment("The date"),
     // The first one is the main photo
@@ -104,6 +109,8 @@ export const {
   costPrice: costPriceField,
   quantityInStock: quantityField,
   lowStockLevel: lowStockLevelField,
+  colour: colourField,
+  colourGroup: colourGroupField,
 } = productSchema.shape;
 
 export type ProductInput = z.input<typeof productSchema>;

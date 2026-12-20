@@ -1,30 +1,37 @@
-import { Box, Button, Chip, Typography } from "@mui/material";
-import type { ProductFilters } from "../../app/models/product";
+import {
+  Box,
+  Button,
+  Checkbox,
+  FormControlLabel,
+  Slider,
+  Typography,
+} from "@mui/material";
+import { useState } from "react";
+import type { FilterCount, ProductFilters } from "../../app/models/product";
 import { useAppDispatch, useAppSelector } from "../../app/store/store";
-import { resetParams, setBrands, setOnSale, setTypes } from "./catalogSlice";
+import {
+  resetParams,
+  setBrands,
+  setOnSale,
+  setPrices,
+  setTypes,
+} from "./catalogSlice";
 import Search from "./Search";
 
 type Props = {
   filtersData: ProductFilters;
 };
 
-const ON_SALE = "On sale";
-
-type ChipGroupProps = {
+type CheckListProps = {
   title: string;
-  items: string[];
+  items: FilterCount[];
   selected: string[];
   onChange: (items: string[]) => void;
 };
 
-function ChipGroup({ title, items, selected, onChange }: ChipGroupProps) {
-  const toggle = (item: string) =>
-    onChange(
-      selected.includes(item)
-        ? selected.filter((x) => x !== item)
-        : [...selected, item],
-    );
+const ON_SALE = "On sale";
 
+function CheckList({ title, items, selected, onChange }: CheckListProps) {
   return (
     <Box
       role="group"
@@ -33,68 +40,147 @@ function ChipGroup({ title, items, selected, onChange }: ChipGroupProps) {
       <Typography
         variant="h6"
         component="h2"
-        sx={{ mb: 1.25 }}
+        sx={{ mb: 0.5 }}
       >
         {title}
       </Typography>
-      <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
-        {items.map((item) => {
-          const isSelected = selected.includes(item);
-          return (
-            <Chip
-              key={item}
-              label={item}
-              aria-pressed={isSelected}
-              variant={isSelected ? "filled" : "outlined"}
-              onClick={() => toggle(item)}
-              sx={{
-                height: 38,
-                px: 0.5,
-                borderRadius: 999,
-                fontSize: ".95rem",
-                fontWeight: 600,
-                ...(isSelected && {
-                  bgcolor: "text.primary",
-                  color: "background.default",
-                  "&:hover, &:focus": { bgcolor: "text.secondary" },
-                }),
-              }}
+      {items.map(({ name, count }) => (
+        <FormControlLabel
+          key={name}
+          control={
+            <Checkbox
+              size="small"
+              checked={selected.includes(name)}
+              onChange={(e) =>
+                onChange(
+                  e.target.checked
+                    ? [...selected, name]
+                    : selected.filter((x) => x !== name),
+                )
+              }
             />
-          );
-        })}
+          }
+          label={
+            <>
+              <Box
+                component="span"
+                sx={{ flexGrow: 1 }}
+              >
+                {name}
+              </Box>
+              <Box
+                component="span"
+                sx={{ color: "text.secondary", fontSize: ".9rem" }}
+              >
+                {count}
+              </Box>
+            </>
+          }
+          sx={{
+            display: "flex",
+            mr: 0,
+            "& .MuiFormControlLabel-label": {
+              display: "flex",
+              alignItems: "center",
+              flexGrow: 1,
+              gap: 1,
+            },
+          }}
+        />
+      ))}
+    </Box>
+  );
+}
+
+// Whole dollars are precise enough
+const toDollars = (cents: number) => `$${Math.round(cents / 100)}`;
+
+function PriceFilter({ filtersData }: Props) {
+  const { minPrice, maxPrice } = useAppSelector((state) => state.catalog);
+  const dispatch = useAppDispatch();
+  // Only while dragging, because every step would load the products again
+  const [dragged, setDragged] = useState<number[]>();
+
+  const lowest = Math.floor(filtersData.minPrice / 100) * 100;
+  const highest = Math.ceil(filtersData.maxPrice / 100) * 100;
+  if (lowest >= highest) return null;
+
+  const [from, to] = dragged ?? [minPrice ?? lowest, maxPrice ?? highest];
+
+  return (
+    <Box
+      role="group"
+      aria-label="Price"
+    >
+      <Box sx={{ display: "flex", justifyContent: "space-between" }}>
+        <Typography
+          variant="h6"
+          component="h2"
+        >
+          Price
+        </Typography>
+        <Typography sx={{ fontVariantNumeric: "tabular-nums" }}>
+          {toDollars(from)} to {toDollars(to)}
+        </Typography>
+      </Box>
+      <Box sx={{ px: 1.25 }}>
+        <Slider
+          value={[from, to]}
+          min={lowest}
+          max={highest}
+          step={100}
+          getAriaLabel={(index) => (index === 0 ? "Lowest" : "Highest")}
+          getAriaValueText={toDollars}
+          onChange={(_, value) => setDragged(value as number[])}
+          onChangeCommitted={(_, value) => {
+            const [low, high] = value as number[];
+            setDragged(undefined);
+            dispatch(
+              setPrices({
+                minPrice: low > lowest ? low : undefined,
+                maxPrice: high < highest ? high : undefined,
+              }),
+            );
+          }}
+        />
       </Box>
     </Box>
   );
 }
 
 export default function Filters({ filtersData }: Props) {
-  const { brands, types, onSale, searchTerm } = useAppSelector(
-    (state) => state.catalog,
-  );
+  const { brands, types, onSale, searchTerm, minPrice, maxPrice } =
+    useAppSelector((state) => state.catalog);
   const dispatch = useAppDispatch();
   const hasFilters =
-    brands.length > 0 || types.length > 0 || onSale || !!searchTerm;
+    brands.length > 0 ||
+    types.length > 0 ||
+    onSale ||
+    !!searchTerm ||
+    minPrice !== undefined ||
+    maxPrice !== undefined;
 
   return (
-    <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 3 }}>
       <Search />
       {(filtersData.hasSales || onSale) && (
-        <ChipGroup
+        <CheckList
           title="Offers"
-          items={[ON_SALE]}
+          items={[{ name: ON_SALE, count: filtersData.saleCount }]}
           selected={onSale ? [ON_SALE] : []}
           onChange={(items) => dispatch(setOnSale(items.length > 0))}
         />
       )}
-      <ChipGroup
+      <CheckList
         title="Type"
-        items={filtersData.types}
+        items={filtersData.typeCounts}
         selected={types}
         onChange={(items) => dispatch(setTypes(items))}
       />
-      <ChipGroup
+      <PriceFilter filtersData={filtersData} />
+      <CheckList
         title="Brand"
-        items={filtersData.brands}
+        items={filtersData.brandCounts}
         selected={brands}
         onChange={(items) => dispatch(setBrands(items))}
       />

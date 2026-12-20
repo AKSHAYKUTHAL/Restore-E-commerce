@@ -1,6 +1,8 @@
 import {
   Close,
+  FavoriteBorder,
   Menu as MenuIcon,
+  Search,
   ShoppingBagOutlined,
 } from "@mui/icons-material";
 import {
@@ -22,12 +24,21 @@ import { useUserInfoQuery } from "../../features/account/accountApi";
 import { useFetchCartQuery } from "../../features/cart/cartApi";
 import { useFetchCategoriesQuery } from "../../features/catalog/catalogApi";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
-import { useAppDispatch } from "../store/store";
+import { useAppDispatch, useAppSelector } from "../store/store";
 import LoadingBar from "./LoadingBar";
 import ShopNav from "./ShopNav";
+import ShopSearch from "./ShopSearch";
 import ThemeToggle from "./ThemeToggle";
 import { setCartOpen } from "./uiSlice";
 import UserMenu from "./UserMenu";
+
+const badgeStyles = {
+  "& .MuiBadge-badge": {
+    bgcolor: "var(--jacket)",
+    color: "var(--night)",
+    fontWeight: 800,
+  },
+};
 
 export default function Navbar() {
   const { data: user, isLoading: checkingUser } = useUserInfoQuery();
@@ -37,6 +48,8 @@ export default function Navbar() {
   const openCategory = useOpenCategory();
   const { pathname } = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const favouriteCount = useAppSelector((state) => state.ui.favourites.length);
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 40 });
 
   const shopLinks = [
@@ -81,6 +94,7 @@ export default function Navbar() {
             fontWeight: 900,
             fontStretch: "125%",
             letterSpacing: "-0.04em",
+            whiteSpace: "nowrap",
             mr: { md: 4 },
           }}
         >
@@ -94,7 +108,31 @@ export default function Navbar() {
         {/* On phones, where the links are in the menu */}
         <Box sx={{ flexGrow: 1, display: { md: "none" } }} />
 
-        <ThemeToggle />
+        <IconButton
+          color="inherit"
+          aria-label="Search"
+          onClick={() => setSearchOpen(true)}
+        >
+          <Search />
+        </IconButton>
+        <IconButton
+          color="inherit"
+          component={Link}
+          to="/favourites"
+          aria-label={`Favourites, ${favouriteCount} products`}
+          sx={{ display: { xs: "none", sm: "inline-flex" } }}
+        >
+          <Badge
+            badgeContent={favouriteCount}
+            sx={badgeStyles}
+          >
+            <FavoriteBorder />
+          </Badge>
+        </IconButton>
+        {/* Phones have it in the menu */}
+        <Box sx={{ display: { xs: "none", sm: "block" } }}>
+          <ThemeToggle />
+        </Box>
 
         {/* Until we know, show neither: "Sign in" would be wrong for most */}
         {checkingUser ? (
@@ -125,13 +163,7 @@ export default function Navbar() {
         >
           <Badge
             badgeContent={itemCount}
-            sx={{
-              "& .MuiBadge-badge": {
-                bgcolor: "var(--jacket)",
-                color: "var(--night)",
-                fontWeight: 800,
-              },
-            }}
+            sx={badgeStyles}
           >
             <ShoppingBagOutlined />
           </Badge>
@@ -177,8 +209,25 @@ export default function Navbar() {
               {title}
             </Box>
           ))}
+          <Box
+            component={Link}
+            to="/favourites"
+            onClick={() => setMenuOpen(false)}
+            sx={{
+              mt: 3,
+              color: "text.secondary",
+              textDecoration: "none",
+              typography: "h5",
+            }}
+          >
+            Your favourites
+          </Box>
+          <Box sx={{ display: { sm: "none" }, mt: 2, ml: -1 }}>
+            <ThemeToggle />
+          </Box>
         </Stack>
       </Drawer>
+      {searchOpen && <ShopSearch onClose={() => setSearchOpen(false)} />}
     </AppBar>
   );
 }

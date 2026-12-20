@@ -3,7 +3,8 @@ import App from "../layout/App";
 import HomePage from "../../features/home/HomePage";
 import Catalog from "../../features/catalog/Catalog";
 import ProductDetails from "../../features/catalog/ProductDetails";
-import ContactsPage from "../../features/contact/ContactsPage";
+import FavouritesPage from "../../features/catalog/FavouritesPage";
+import HelpPage from "../../features/contact/HelpPage";
 import ServerError from "../errors/ServerError";
 import NotFound from "../errors/NotFound";
 import CartPage from "../../features/cart/CartPage";
@@ -78,7 +79,8 @@ export const router = createBrowserRouter([
       { path: "", element: <HomePage /> },
       { path: "catalog", element: <Catalog /> },
       { path: "catalog/:id", element: <ProductDetails /> },
-      { path: "contacts", element: <ContactsPage /> },
+      { path: "contacts", element: <HelpPage /> },
+      { path: "favourites", element: <FavouritesPage /> },
       { path: "cart", element: <CartPage /> },
 
       {

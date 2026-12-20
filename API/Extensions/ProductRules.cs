@@ -17,6 +17,9 @@ public static class ProductRules
     // they come back into the shop
     private static readonly DateTime LongAgo = new(2000, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
+    public static string? TrimToNull(string? text) =>
+        string.IsNullOrWhiteSpace(text) ? null : text.Trim();
+
     public static bool IsOnSale(this Product product, DateTime now) =>
         product.SalePrice != null
         && (product.SaleStart == null || product.SaleStart <= now)

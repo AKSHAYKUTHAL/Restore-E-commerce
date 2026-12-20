@@ -25,6 +25,8 @@ const columns: { title: string; get: (product: IAdminProduct) => string }[] = [
   { title: "Stock", get: (x) => String(x.quantityInStock) },
   { title: EXPORTED_STOCK, get: (x) => String(x.quantityInStock) },
   { title: LOW_LEVEL, get: (x) => x.lowStockLevel?.toString() ?? "" },
+  { title: "Colour", get: (x) => x.colour ?? "" },
+  { title: "Colour group", get: (x) => x.colourGroup ?? "" },
   { title: "Status", get: (x) => x.status },
   { title: "Publish on", get: (x) => toDateCell(x.publishAt) },
   {
@@ -124,7 +126,11 @@ export function reviewSheet(
     const price = get("Price");
     const salePrice = get("Sale price");
     const costPrice = get("Cost price");
-    const stock = get("Stock");
+    const typedStock = get("Stock");
+    // Files without IDs can be used again later, when the stock is another one. An empty
+    // cell then leaves it alone
+    const stock =
+      idText === "" && product && typedStock === "" ? undefined : typedStock;
     const exportedStock = get(EXPORTED_STOCK) ?? "";
 
     if (
@@ -155,6 +161,8 @@ export function reviewSheet(
                   : Number(exportedStock),
             },
       lowStockLevel: get(LOW_LEVEL),
+      colour: get("Colour"),
+      colourGroup: get("Colour group"),
       status: get("Status"),
       publishAt: get("Publish on"),
       photos: get("Photos"),

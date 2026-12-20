@@ -12,6 +12,8 @@ import {
   MAX_PHOTOS,
 } from "./merchandising";
 import {
+  colourField,
+  colourGroupField,
   costPriceField,
   lowStockLevelField,
   priceField,
@@ -38,6 +40,9 @@ export type WantedValues = {
   stock?: { wanted: string; loaded: number };
   // Empty means the usual level
   lowStockLevel?: string;
+  // Empty removes these
+  colour?: string;
+  colourGroup?: string;
   status?: string;
   publishAt?: string;
   // Links, with spaces or | between them
@@ -70,6 +75,11 @@ const textFields = [
 const groupFields = [
   { key: "brand", label: "Brand", schema: brand },
   { key: "type", label: "Type", schema: type },
+] as const;
+
+const colourFields = [
+  { key: "colour", label: "Colour", schema: colourField },
+  { key: "colourGroup", label: "Colour group", schema: colourGroupField },
 ] as const;
 
 const tidy = (text: string) => text.replaceAll("\r\n", "\n").trim();
@@ -304,6 +314,23 @@ export function reviewProduct(
     }
   }
 
+  for (const { key, label, schema } of colourFields) {
+    const text = wanted[key]?.trim();
+    if (text === undefined || text === (product[key] ?? "")) continue;
+
+    const result = schema.safeParse(text);
+    if (!result.success) {
+      errors.push(result.error.issues[0].message);
+      continue;
+    }
+    change[key] = result.data;
+    lines.push({
+      label,
+      from: product[key] ?? "none",
+      to: result.data || "none",
+    });
+  }
+
   const outcomes = [
     reviewSale(
       product,
@@ -383,6 +410,8 @@ const emptyProduct: IAdminProduct = {
   type: "",
   quantityInStock: 0,
   lowStockLevel: null,
+  colour: null,
+  colourGroup: null,
   status: "Live",
   publishAt: null,
   isDeleted: false,
@@ -403,8 +432,8 @@ export function reviewNewProduct(
   ];
   const missing = required.filter((x) => !x.text?.trim()).map((x) => x.label);
 
-  // Without a stock column, it starts with nothing in stock
-  const stock = quantityField.safeParse(wanted.stock?.wanted ?? "0");
+  // Without a stock, it starts with nothing in stock
+  const stock = quantityField.safeParse(wanted.stock?.wanted || "0");
   const { lines, errors, change } = reviewProduct(
     emptyProduct,
     { ...wanted, stock: undefined },

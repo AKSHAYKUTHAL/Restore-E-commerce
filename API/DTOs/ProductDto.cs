@@ -22,12 +22,31 @@ public class ProductDto
     public required string Brand { get; set; }
     public int QuantityInStock { get; set; }
     public bool IsNew { get; set; }
+    public string? Colour { get; set; }
+    public string? ColourGroup { get; set; }
+
+    // The same model in every colour, with this one. Empty when there is only one
+    public List<ProductColourDto> Colours { get; set; } = [];
 }
 
-/// <summary>A type of product with a photo of one, for the shop's menu and home page.</summary>
-public record CategoryDto(string Name, string PictureUrl);
+public record ProductColourDto(int Id, string Name, string? Colour, string PictureUrl);
 
-public record ProductFiltersDto(List<string> Brands, List<string> Types, bool HasSales);
+/// <summary>A type of product with a photo of one, for the shop's menu and home page.</summary>
+public record CategoryDto(string Name, string PictureUrl, int Count);
+
+public record FilterCountDto(string Name, int Count);
+
+public record ProductFiltersDto(
+    List<string> Brands,
+    List<string> Types,
+    bool HasSales,
+    List<FilterCountDto> BrandCounts,
+    List<FilterCountDto> TypeCounts,
+    int SaleCount,
+    // What the cheapest and the most expensive product cost right now
+    long MinPrice,
+    long MaxPrice
+);
 
 /// <summary>Chosen by an admin, or else the most expensive products.</summary>
 public record HomeProductsDto(bool IsChosen, List<ProductDto> Products);

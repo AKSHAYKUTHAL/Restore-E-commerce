@@ -55,6 +55,13 @@ export default function InlineEditor<Value>({
           borderRadius: 2,
           font: "inherit",
           "& svg": { fontSize: 16, color: "text.secondary" },
+          // With a mouse, the pencil only shows for the row that is pointed at
+          "@media (hover: hover)": {
+            "& svg": { opacity: 0, transition: "opacity .15s" },
+            "tr:hover & svg, li:hover & svg, &:focus-visible svg": {
+              opacity: 1,
+            },
+          },
           "&:hover": { bgcolor: "action.hover" },
         }}
       >

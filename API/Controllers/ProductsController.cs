@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using API.Data;
 using API.DTOs;
 using API.Entities;
@@ -31,18 +32,25 @@ namespace API.Controllers
             var now = DateTime.UtcNow;
             var query = context
                 .Products.InShop(now)
-                .Sort(productParams.OrderBy, now)
                 .Search(productParams.SearchTerm)
-                .Filter(productParams.Brands, productParams.Types);
+                .Filter(productParams.Brands, productParams.Types)
+                .CostsBetween(productParams.MinPrice, productParams.MaxPrice, now);
 
             if (productParams.OnSale)
                 query = query.OnSale(now);
+
+            if (productParams.OnePerModel)
+                query = query.OnePerModel(latest: productParams.OrderBy == "newest");
+
+            // Last, because a list of other products can't be sorted before it is filtered
+            query = query.Sort(productParams.OrderBy, now);
 
             var products = await PagedList<ProductDto>.ToPagedList(
                 query.ProjectToDto(now),
                 productParams.PageNumber,
                 productParams.PageSize
             );
+            await context.AddColours(products, now);
             Response.AddPaginationHeader(products.Metadata);
 
             return products;
@@ -58,7 +66,65 @@ namespace API.Controllers
                 .ProjectToDto(now)
                 .FirstOrDefaultAsync();
 
-            return product == null ? NotFound() : product;
+            if (product == null)
+                return NotFound();
+
+            await context.AddColours([product], now);
+
+            return product;
+        }
+
+        /// <summary>These products, in this order. Those that left the shop are left out.</summary>
+        [HttpGet("list")]
+        public async Task<ActionResult<List<ProductDto>>> GetList(
+            [FromQuery, MaxLength(100)] List<int> ids
+        )
+        {
+            var now = DateTime.UtcNow;
+            var products = await context
+                .Products.InShop(now)
+                .Where(x => ids.Contains(x.Id))
+                .ProjectToDto(now)
+                .ToListAsync();
+            await context.AddColours(products, now);
+
+            return products.OrderBy(x => ids.IndexOf(x.Id)).ToList();
+        }
+
+        /// <summary>One product of every other type that goes well with this one.</summary>
+        [HttpGet("{id:int}/look")]
+        public async Task<ActionResult<List<ProductDto>>> GetLook(int id)
+        {
+            var now = DateTime.UtcNow;
+            var inShop = context.Products.InShop(now);
+            var product = await inShop
+                .Where(x => x.Id == id)
+                .Select(x => new { x.Type, x.Brand, x.Colour })
+                .FirstOrDefaultAsync();
+
+            if (product == null)
+                return NotFound();
+
+            var others = await inShop
+                .Where(x => x.Type != product.Type && x.QuantityInStock > 0)
+                .Select(x => new { x.Id, x.Type, x.Brand, x.Colour })
+                .ToListAsync();
+
+            // The same colour matters most, and then the same brand
+            var ids = others
+                .GroupBy(x => x.Type)
+                .Select(group =>
+                    group
+                        .OrderByDescending(x => x.Colour != null && x.Colour == product.Colour)
+                        .ThenByDescending(x => x.Brand == product.Brand)
+                        .ThenBy(x => x.Id)
+                        .First()
+                        .Id
+                )
+                .Take(4)
+                .ToList();
+
+            return await GetList(ids);
         }
 
         [HttpGet("filters")]
@@ -73,9 +139,14 @@ namespace API.Controllers
         public async Task<ActionResult<List<CategoryDto>>> GetCategories() =>
             await context
                 .Products.InShop(DateTime.UtcNow)
+                .OnePerModel()
                 .GroupBy(x => x.Type)
                 .OrderBy(x => x.Key)
-                .Select(x => new CategoryDto(x.Key, x.OrderBy(p => p.Id).First().PictureUrl))
+                .Select(x => new CategoryDto(
+                    x.Key,
+                    x.OrderBy(p => p.Id).First().PictureUrl,
+                    x.Count()
+                ))
                 .ToListAsync();
 
         [HttpGet("home")]
@@ -89,13 +160,17 @@ namespace API.Controllers
                 .ProjectToDto(now)
                 .ToListAsync();
 
-            if (chosen.Count > 0)
-                return new HomeProductsDto(true, chosen);
+            var shown =
+                chosen.Count > 0
+                    ? chosen
+                    : await products
+                        .Sort("priceDesc", now)
+                        .Take(8)
+                        .ProjectToDto(now)
+                        .ToListAsync();
+            await context.AddColours(shown, now);
 
-            return new HomeProductsDto(
-                false,
-                await products.Sort("priceDesc", now).Take(8).ProjectToDto(now).ToListAsync()
-            );
+            return new HomeProductsDto(chosen.Count > 0, shown);
         }
 
         [Authorize(Roles = "Admin")]
@@ -106,7 +181,7 @@ namespace API.Controllers
             // Until its status is set
             product.IsDraft = true;
 
-            if (CheckSaleAndStatus(product, productDto.Status, productDto.PublishAt) is { } error)
+            if (TidyAndCheck(product, productDto.Status, productDto.PublishAt) is { } error)
                 return BadRequest(error);
 
             await ReuseExistingNames(product);
@@ -150,7 +225,7 @@ namespace API.Controllers
             mapper.Map(updateProductDto, product);
 
             if (
-                CheckSaleAndStatus(product, updateProductDto.Status, updateProductDto.PublishAt) is
+                TidyAndCheck(product, updateProductDto.Status, updateProductDto.PublishAt) is
                 { } error
             )
                 return BadRequest(error);
@@ -349,13 +424,16 @@ namespace API.Controllers
         private Task<Product?> FindWithPhotos(int id) =>
             context.Products.Include(x => x.MorePhotos).FirstOrDefaultAsync(x => x.Id == id);
 
-        private static string? CheckSaleAndStatus(
+        private static string? TidyAndCheck(
             Product product,
             ProductStatus status,
             DateTime? publishAt
         )
         {
             var now = DateTime.UtcNow;
+
+            product.Colour = ProductRules.TrimToNull(product.Colour);
+            product.ColourGroup = ProductRules.TrimToNull(product.ColourGroup);
 
             // Dates mean nothing without a sale price
             product.SetSale(
