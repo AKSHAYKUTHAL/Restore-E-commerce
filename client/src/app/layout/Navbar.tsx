@@ -1,7 +1,5 @@
 import {
   Close,
-  DarkModeOutlined,
-  LightModeOutlined,
   Menu as MenuIcon,
   ShoppingBagOutlined,
 } from "@mui/icons-material";
@@ -13,7 +11,6 @@ import {
   Button,
   Drawer,
   IconButton,
-  LinearProgress,
   Skeleton,
   Stack,
   Toolbar,
@@ -25,16 +22,17 @@ import { useUserInfoQuery } from "../../features/account/accountApi";
 import { useFetchCartQuery } from "../../features/cart/cartApi";
 import { useFetchCategoriesQuery } from "../../features/catalog/catalogApi";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
-import { useAppDispatch, useAppSelector } from "../store/store";
+import { useAppDispatch } from "../store/store";
+import LoadingBar from "./LoadingBar";
 import ShopNav from "./ShopNav";
-import { setCartOpen, setDarkMode } from "./uiSlice";
+import ThemeToggle from "./ThemeToggle";
+import { setCartOpen } from "./uiSlice";
 import UserMenu from "./UserMenu";
 
 export default function Navbar() {
   const { data: user, isLoading: checkingUser } = useUserInfoQuery();
   const { data: cart } = useFetchCartQuery();
   const { data: categories = [] } = useFetchCategoriesQuery();
-  const { pendingRequests, darkMode } = useAppSelector((state) => state.ui);
   const dispatch = useAppDispatch();
   const openCategory = useOpenCategory();
   const { pathname } = useLocation();
@@ -96,13 +94,7 @@ export default function Navbar() {
         {/* On phones, where the links are in the menu */}
         <Box sx={{ flexGrow: 1, display: { md: "none" } }} />
 
-        <IconButton
-          color="inherit"
-          aria-label={darkMode ? "Use light theme" : "Use dark theme"}
-          onClick={() => dispatch(setDarkMode())}
-        >
-          {darkMode ? <LightModeOutlined /> : <DarkModeOutlined />}
-        </IconButton>
+        <ThemeToggle />
 
         {/* Until we know, show neither: "Sign in" would be wrong for most */}
         {checkingUser ? (
@@ -146,18 +138,7 @@ export default function Navbar() {
         </IconButton>
       </Toolbar>
 
-      {pendingRequests > 0 && (
-        <LinearProgress
-          aria-label="Loading"
-          sx={{
-            position: "absolute",
-            inset: "auto 0 0",
-            height: 2,
-            bgcolor: "transparent",
-            "& .MuiLinearProgress-bar": { bgcolor: "var(--jacket)" },
-          }}
-        />
-      )}
+      <LoadingBar sx={{ position: "absolute", inset: "auto 0 0" }} />
 
       <Drawer
         open={menuOpen}

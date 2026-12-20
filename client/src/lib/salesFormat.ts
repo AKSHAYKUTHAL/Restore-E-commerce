@@ -1,4 +1,4 @@
-import { addDays, format, parseISO } from "date-fns";
+import { format, parseISO } from "date-fns";
 
 const inDollars = (options: Intl.NumberFormatOptions) =>
   new Intl.NumberFormat("en-US", {
@@ -19,12 +19,22 @@ export const formatAxisMoney = (cents: number, largest: number) =>
   (largest >= 1_000_000 ? compact : whole).format(cents / 100);
 
 /** "Fri 18 Dec", or "12 Dec to 18 Dec" when a point covers a week. */
-export function formatPointDate(date: string, daysPerPoint: number) {
+export function formatPointDate({ date, end }: { date: string; end: string }) {
   const start = parseISO(date);
-  if (daysPerPoint === 1) return format(start, "EEE d MMM");
+  if (date === end) return format(start, "EEE d MMM");
 
-  const end = addDays(start, daysPerPoint - 1);
-  return `${format(start, "d MMM")} to ${format(end, "d MMM")}`;
+  return `${format(start, "d MMM")} to ${format(parseISO(end), "d MMM")}`;
+}
+
+type Profit = { profit: number | null; itemsWithoutCost: number };
+
+/** "$12.50 profit", or what is missing to know it. */
+export function describeProfit({ profit, itemsWithoutCost }: Profit) {
+  if (profit === null) return "profit not known";
+
+  return itemsWithoutCost === 0
+    ? `${formatMoney(profit)} profit`
+    : `${formatMoney(profit)} profit, not counting ${itemsWithoutCost} without a cost price`;
 }
 
 /** Round amounts for an axis that covers the values and includes zero. */

@@ -2,6 +2,7 @@ using API.Data;
 using API.DTOs;
 using API.Entities.OrderAggregate;
 using API.Extensions;
+using API.RequestHelpers;
 using Microsoft.EntityFrameworkCore;
 
 namespace API.Services;
@@ -11,9 +12,14 @@ public class AnalyticsService(StoreContext context)
     public const int FailedPaymentDays = 7;
 
     private const int BestSellerCount = 5;
+    private const int TopCustomerCount = 5;
 
     // Longer periods are easier to read per week
     private const int MaxDailyPoints = 92;
+
+    // How long stock lasts is about now, so it ignores the period that is looked at
+    private const int ForecastDays = 30;
+    private const int MinSoldForForecast = 3;
 
     private record SoldItem(
         int ProductId,
@@ -25,40 +31,49 @@ public class AnalyticsService(StoreContext context)
         decimal? Profit
     );
 
-    private record PaidOrder(DateOnly Date, List<SoldItem> Items);
+    private record PaidOrder(
+        DateOnly Date,
+        DateTime OrderDate,
+        string Email,
+        string CustomerName,
+        long Discount,
+        List<SoldItem> Items
+    );
 
-    public async Task<AnalyticsDto> GetAnalytics(int days, string? timeZone)
+    private record Refund(DateOnly Date, long Amount);
+
+    private record UnpaidOrder(DateOnly Date, DateTime OrderDate, string Email, long Total);
+
+    /// <summary>A period, and the same number of days before it to compare with.</summary>
+    private record Days(DateOnly From, DateOnly To, TimeZoneInfo Zone)
     {
-        // "Today" depends on where the admin is
-        var zone = FindZone(timeZone);
-        var today = LocalDate(DateTime.UtcNow, zone);
-        var start = today.AddDays(1 - days);
-        var previousStart = start.AddDays(-days);
+        public int Count => To.DayNumber - From.DayNumber + 1;
+        public DateOnly PreviousFrom => From.AddDays(-Count);
 
-        var orders = await GetPaidOrders(previousStart, zone);
-        var current = orders.Where(x => x.Date >= start && x.Date <= today).ToList();
-        var previous = orders.Where(x => x.Date >= previousStart && x.Date < start).ToList();
+        // A day wider on both sides, because local days don't start when UTC days do. The
+        // exact dates are compared later
+        public DateTime EarliestUtc => ToUtc(PreviousFrom.AddDays(-1));
+        public DateTime LatestUtc => ToUtc(To.AddDays(2));
 
-        var daysPerPoint = days > MaxDailyPoints ? 7 : 1;
-        var ordersByPoint = current.ToLookup(x =>
-            (x.Date.DayNumber - start.DayNumber) / daysPerPoint
-        );
-        var pointCount = (days + daysPerPoint - 1) / daysPerPoint;
+        public bool IsCurrent(DateOnly date) => date >= From && date <= To;
 
-        var points = Enumerable
-            .Range(0, pointCount)
-            .Select(index =>
-            {
-                var items = ordersByPoint[index].SelectMany(x => x.Items).ToList();
+        public bool IsPrevious(DateOnly date) => date >= PreviousFrom && date < From;
 
-                return new SalesPointDto(
-                    start.AddDays(index * daysPerPoint),
-                    ToCents(items.Sum(x => x.Sales)),
-                    ToCents(items.Sum(x => x.Profit ?? 0)),
-                    ordersByPoint[index].Count()
-                );
-            })
-            .ToList();
+        public DateOnly ToLocal(DateTime utc) =>
+            DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, Zone));
+
+        private static DateTime ToUtc(DateOnly date) =>
+            date.ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
+    }
+
+    public async Task<AnalyticsDto> GetOverview(AnalyticsPeriod period)
+    {
+        var days = ToDays(period);
+        var orders = await GetPaidOrders(days);
+        var refunds = await GetRefunds(days);
+        var current = orders.Where(x => days.IsCurrent(x.Date)).ToList();
+
+        var daysPerPoint = days.Count > MaxDailyPoints ? 7 : 1;
 
         var products = current
             .SelectMany(x => x.Items)
@@ -74,10 +89,13 @@ public class AnalyticsService(StoreContext context)
             .ToList();
 
         return new AnalyticsDto(
-            Summarize(current),
-            Summarize(previous),
+            Summarize(current, [.. refunds.Where(x => days.IsCurrent(x.Date))]),
+            Summarize(
+                [.. orders.Where(x => days.IsPrevious(x.Date))],
+                [.. refunds.Where(x => days.IsPrevious(x.Date))]
+            ),
             daysPerPoint,
-            points,
+            GetPoints(current, days, daysPerPoint),
             [
                 .. products
                     .OrderByDescending(x => x.Sales)
@@ -91,6 +109,168 @@ public class AnalyticsService(StoreContext context)
                     .ThenByDescending(x => x.Sales)
                     .ThenBy(x => x.ProductId)
                     .Take(BestSellerCount),
+            ]
+        );
+    }
+
+    public async Task<ProductAnalyticsDto> GetProducts(AnalyticsPeriod period)
+    {
+        var days = ToDays(period);
+        var sold = (await GetPaidOrders(days))
+            .Where(x => days.IsCurrent(x.Date))
+            .SelectMany(x => x.Items)
+            .ToList();
+
+        // Deleted ones too, because they may have been sold
+        var products = await context
+            .Products.AsNoTracking()
+            .ProjectToAdminDto()
+            .ToDictionaryAsync(x => x.Id);
+
+        // Orders don't store the type or brand, so these are the current ones
+        string TypeOf(SoldItem item) => products.GetValueOrDefault(item.ProductId)?.Type ?? "Unknown";
+        string BrandOf(SoldItem item) =>
+            products.GetValueOrDefault(item.ProductId)?.Brand ?? "Unknown";
+
+        var recentlySold = await GetQuantitiesSince(DateTime.UtcNow.AddDays(-ForecastDays));
+        var lastSold = await GetLastSold();
+        var soldIds = sold.Select(x => x.ProductId).ToHashSet();
+
+        var available = products.Values.Where(x => !x.IsDeleted).ToList();
+        var forecasts = available
+            .Select(x => (Product: x, Sold: recentlySold.GetValueOrDefault(x.Id)))
+            .Where(x => x.Sold >= MinSoldForForecast)
+            .Select(x => new StockForecastDto(
+                x.Product.Id,
+                x.Product.Name,
+                x.Product.PictureUrl,
+                x.Product.QuantityInStock,
+                x.Sold,
+                Math.Max(x.Product.QuantityInStock, 0) * ForecastDays / x.Sold
+            ))
+            .OrderBy(x => x.DaysLeft)
+            .ThenByDescending(x => x.RecentlySold)
+            .ThenBy(x => x.ProductId)
+            .ToList();
+
+        return new ProductAnalyticsDto(
+            GroupSales(sold, TypeOf),
+            GroupSales(sold, BrandOf),
+            [
+                .. sold.GroupBy(x => x.ProductId)
+                    .Select(group =>
+                    {
+                        var first = group.First();
+                        return new ProductSalesDto(
+                            group.Key,
+                            first.Name,
+                            first.PictureUrl,
+                            BrandOf(first),
+                            TypeOf(first),
+                            ToCents(group.Sum(x => x.Sales)),
+                            SumProfit(group),
+                            group.Sum(x => x.Quantity),
+                            CountWithoutCost(group)
+                        );
+                    })
+                    .OrderByDescending(x => x.Sales)
+                    .ThenBy(x => x.ProductId),
+            ],
+            ForecastDays,
+            forecasts,
+            available.Count(x =>
+                x.QuantityInStock > 0 && recentlySold.GetValueOrDefault(x.Id) < MinSoldForForecast
+            ),
+            [
+                .. available
+                    .Where(x => x.QuantityInStock > 0 && !soldIds.Contains(x.Id))
+                    .Select(x => new UnsoldProductDto(
+                        x.Id,
+                        x.Name,
+                        x.PictureUrl,
+                        x.QuantityInStock,
+                        x.CostPrice * x.QuantityInStock,
+                        lastSold.TryGetValue(x.Id, out var date) ? date : null
+                    ))
+                    // Products without a known cost come last
+                    .OrderByDescending(x => x.TiedUp ?? -1)
+                    .ThenByDescending(x => x.QuantityInStock)
+                    .ThenBy(x => x.ProductId),
+            ]
+        );
+    }
+
+    public async Task<CustomerAnalyticsDto> GetCustomers(AnalyticsPeriod period)
+    {
+        var days = ToDays(period);
+        var orders = await GetPaidOrders(days);
+        var unpaid = await GetUnpaidOrders(days);
+
+        var history = (
+            await context
+                .Orders.Sold()
+                .GroupBy(x => x.BuyerEmail)
+                .Select(x => new
+                {
+                    Email = x.Key,
+                    First = x.Min(order => order.OrderDate),
+                    Last = x.Max(order => order.OrderDate),
+                })
+                .ToListAsync()
+        )
+            .GroupBy(x => ToKey(x.Email))
+            .ToDictionary(
+                x => x.Key,
+                x => (First: days.ToLocal(x.Min(y => y.First)), Last: x.Max(y => y.Last))
+            );
+
+        // Their first order ever was in the period that starts here
+        bool IsNew(string email, DateOnly from) => history[email].First >= from;
+
+        CustomerSummaryDto SummarizeCustomers(IEnumerable<PaidOrder> ofPeriod, DateOnly from)
+        {
+            var customers = ofPeriod.ToLookup(x => IsNew(x.Email, from));
+            int Count(bool isNew) => customers[isNew].Select(x => x.Email).Distinct().Count();
+            long Sales(bool isNew) =>
+                ToCents(customers[isNew].SelectMany(x => x.Items).Sum(x => x.Sales));
+
+            return new CustomerSummaryDto(Count(true), Count(false), Sales(true), Sales(false));
+        }
+
+        UnfinishedSummaryDto SummarizeUnfinished(Func<DateOnly, bool> isInPeriod)
+        {
+            var ofPeriod = unpaid.Where(x => isInPeriod(x.Date)).ToList();
+            return new UnfinishedSummaryDto(
+                ofPeriod.Count,
+                ofPeriod.Sum(x => x.Total),
+                ofPeriod.Count(x =>
+                    history.TryGetValue(x.Email, out var buyer) && buyer.Last > x.OrderDate
+                ),
+                ofPeriod.Count + orders.Count(x => isInPeriod(x.Date))
+            );
+        }
+
+        var current = orders.Where(x => days.IsCurrent(x.Date)).ToList();
+
+        return new CustomerAnalyticsDto(
+            SummarizeCustomers(current, days.From),
+            SummarizeCustomers(orders.Where(x => days.IsPrevious(x.Date)), days.PreviousFrom),
+            SummarizeUnfinished(days.IsCurrent),
+            SummarizeUnfinished(days.IsPrevious),
+            [
+                .. current
+                    .GroupBy(x => x.Email)
+                    .Select(group => new TopCustomerDto(
+                        group.Key,
+                        group.First().CustomerName,
+                        group.Count(),
+                        ToCents(group.SelectMany(x => x.Items).Sum(x => x.Sales)),
+                        group.First().OrderDate
+                    ))
+                    .OrderByDescending(x => x.Sales)
+                    .ThenByDescending(x => x.Orders)
+                    .ThenBy(x => x.Email)
+                    .Take(TopCustomerCount),
             ]
         );
     }
@@ -112,20 +292,19 @@ public class AnalyticsService(StoreContext context)
         );
     }
 
-    private async Task<List<PaidOrder>> GetPaidOrders(DateOnly from, TimeZoneInfo zone)
+    // Of the period and the one before it, newest first
+    private async Task<List<PaidOrder>> GetPaidOrders(Days days)
     {
-        // A day early, because the local day can start before the UTC day. The exact
-        // dates are compared later
-        var fromUtc = from.AddDays(-1).ToDateTime(TimeOnly.MinValue, DateTimeKind.Utc);
-
         var orders = await context
             .Orders.AsNoTracking()
             .Sold()
-            .Where(x => x.OrderDate >= fromUtc)
+            .Where(x => x.OrderDate >= days.EarliestUtc && x.OrderDate < days.LatestUtc)
             .OrderByDescending(x => x.OrderDate)
             .Select(order => new
             {
                 order.OrderDate,
+                order.BuyerEmail,
+                CustomerName = order.ShippingAddress.Name,
                 order.Subtotal,
                 order.Discount,
                 Items = order
@@ -171,31 +350,168 @@ public class AnalyticsService(StoreContext context)
                     })
                     .ToList();
 
-                return new PaidOrder(LocalDate(order.OrderDate, zone), items);
+                return new PaidOrder(
+                    days.ToLocal(order.OrderDate),
+                    order.OrderDate,
+                    ToKey(order.BuyerEmail),
+                    order.CustomerName,
+                    order.Discount,
+                    items
+                );
             })
             .ToList();
     }
 
-    private static SalesSummaryDto Summarize(List<PaidOrder> orders)
+    private async Task<List<Refund>> GetRefunds(Days days)
+    {
+        var refunds = await context
+            .Orders.Where(x =>
+                x.OrderStatus == OrderStatus.Refunded
+                && x.RefundedAt >= days.EarliestUtc
+                && x.RefundedAt < days.LatestUtc
+            )
+            .Select(x => new
+            {
+                RefundedAt = x.RefundedAt!.Value,
+                Amount = x.Subtotal + x.DeliveryFee - x.Discount,
+            })
+            .ToListAsync();
+
+        return [.. refunds.Select(x => new Refund(days.ToLocal(x.RefundedAt), x.Amount))];
+    }
+
+    private async Task<List<UnpaidOrder>> GetUnpaidOrders(Days days)
+    {
+        var orders = await context
+            .Orders.Where(x =>
+                x.OrderStatus == OrderStatus.PaymentFailed
+                && x.OrderDate >= days.EarliestUtc
+                && x.OrderDate < days.LatestUtc
+            )
+            .Select(x => new
+            {
+                x.OrderDate,
+                x.BuyerEmail,
+                Total = x.Subtotal + x.DeliveryFee - x.Discount,
+            })
+            .ToListAsync();
+
+        return
+        [
+            .. orders.Select(x => new UnpaidOrder(
+                days.ToLocal(x.OrderDate),
+                x.OrderDate,
+                ToKey(x.BuyerEmail),
+                x.Total
+            )),
+        ];
+    }
+
+    private Task<Dictionary<int, int>> GetQuantitiesSince(DateTime from) =>
+        context
+            .Orders.Sold()
+            .Where(x => x.OrderDate >= from)
+            .SelectMany(x => x.OrderItems)
+            .GroupBy(x => x.ItemOrdered.ProductId)
+            .Select(x => new { Id = x.Key, Quantity = x.Sum(item => item.Quantity) })
+            .ToDictionaryAsync(x => x.Id, x => x.Quantity);
+
+    private Task<Dictionary<int, DateTime>> GetLastSold() =>
+        context
+            .Orders.Sold()
+            .SelectMany(
+                order => order.OrderItems,
+                (order, item) => new { item.ItemOrdered.ProductId, order.OrderDate }
+            )
+            .GroupBy(x => x.ProductId)
+            .Select(x => new { Id = x.Key, Date = x.Max(order => order.OrderDate) })
+            .ToDictionaryAsync(x => x.Id, x => x.Date);
+
+    private static List<SalesPointDto> GetPoints(
+        List<PaidOrder> orders,
+        Days days,
+        int daysPerPoint
+    )
+    {
+        var ordersByPoint = orders.ToLookup(x =>
+            (x.Date.DayNumber - days.From.DayNumber) / daysPerPoint
+        );
+        var pointCount = (days.Count + daysPerPoint - 1) / daysPerPoint;
+
+        return Enumerable
+            .Range(0, pointCount)
+            .Select(index =>
+            {
+                var items = ordersByPoint[index].SelectMany(x => x.Items).ToList();
+                var start = days.From.AddDays(index * daysPerPoint);
+                var end = start.AddDays(daysPerPoint - 1);
+
+                return new SalesPointDto(
+                    start,
+                    // The last week can be cut off by the end of the period
+                    end > days.To ? days.To : end,
+                    ToCents(items.Sum(x => x.Sales)),
+                    ToCents(items.Sum(x => x.Profit ?? 0)),
+                    ordersByPoint[index].Count()
+                );
+            })
+            .ToList();
+    }
+
+    private static SalesSummaryDto Summarize(List<PaidOrder> orders, List<Refund> refunds)
     {
         var items = orders.SelectMany(x => x.Items).ToList();
-        var withCost = items.Where(x => x.Profit != null).ToList();
 
         return new SalesSummaryDto(
             ToCents(items.Sum(x => x.Sales)),
-            withCost.Count == 0 ? null : ToCents(withCost.Sum(x => x.Profit!.Value)),
-            ToCents(withCost.Sum(x => x.Sales)),
+            SumProfit(items),
+            ToCents(items.Where(x => x.Profit != null).Sum(x => x.Sales)),
             orders.Count,
             items.Sum(x => x.Quantity),
-            items.Where(x => x.Profit == null).Sum(x => x.Quantity)
+            CountWithoutCost(items),
+            orders.Sum(x => x.Discount),
+            orders.Count(x => x.Discount > 0),
+            refunds.Sum(x => x.Amount),
+            refunds.Count
         );
     }
+
+    private static List<GroupSalesDto> GroupSales(
+        List<SoldItem> items,
+        Func<SoldItem, string> getName
+    ) =>
+        [
+            .. items
+                .GroupBy(getName)
+                .Select(group => new GroupSalesDto(
+                    group.Key,
+                    ToCents(group.Sum(x => x.Sales)),
+                    SumProfit(group),
+                    group.Sum(x => x.Quantity),
+                    CountWithoutCost(group)
+                ))
+                .OrderByDescending(x => x.Sales)
+                .ThenBy(x => x.Name),
+        ];
+
+    // Null when no cost is known, which is different from no profit
+    private static long? SumProfit(IEnumerable<SoldItem> items)
+    {
+        var known = items.Where(x => x.Profit != null).ToList();
+        return known.Count == 0 ? null : ToCents(known.Sum(x => x.Profit!.Value));
+    }
+
+    private static int CountWithoutCost(IEnumerable<SoldItem> items) =>
+        items.Where(x => x.Profit == null).Sum(x => x.Quantity);
+
+    // The same customer, however the address was typed
+    private static string ToKey(string email) => email.ToLowerInvariant();
 
     private static long ToCents(decimal amount) =>
         (long)Math.Round(amount, MidpointRounding.AwayFromZero);
 
-    private static DateOnly LocalDate(DateTime utc, TimeZoneInfo zone) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, zone));
+    private static Days ToDays(AnalyticsPeriod period) =>
+        new(period.From!.Value, period.To!.Value, FindZone(period.TimeZone));
 
     private static TimeZoneInfo FindZone(string? id) =>
         !string.IsNullOrEmpty(id) && TimeZoneInfo.TryFindSystemTimeZoneById(id, out var zone)

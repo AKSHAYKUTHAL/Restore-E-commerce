@@ -4,11 +4,12 @@ import {
   ErrorOutline,
   WarningAmber,
 } from "@mui/icons-material";
-import { Box, Paper, Skeleton, Typography } from "@mui/material";
+import { Box, Skeleton, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import type { Attention } from "../../../app/models/admin";
 import LoadError from "../../../app/shared/components/LoadError";
 import { useFetchAttentionQuery } from "../adminApi";
+import Panel from "../components/Panel";
 
 const plural = (count: number, one: string, many: string) =>
   `${count} ${count === 1 ? one : many}`;
@@ -127,19 +128,6 @@ export default function NeedsAttention() {
   };
 
   return (
-    <Paper
-      elevation={0}
-      component="section"
-      sx={{ p: { xs: 2.5, md: 4 }, borderRadius: 3 }}
-    >
-      <Typography
-        variant="h5"
-        component="h2"
-        sx={{ mb: 1.5 }}
-      >
-        Needs attention
-      </Typography>
-      {renderIssues()}
-    </Paper>
+    <Panel title="Needs attention">{renderIssues()}</Panel>
   );
 }

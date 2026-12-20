@@ -1,4 +1,3 @@
-using System.ComponentModel.DataAnnotations;
 using API.Data;
 using API.DTOs;
 using API.Entities.OrderAggregate;
@@ -27,9 +26,18 @@ public class AdminController(
 {
     [HttpGet("analytics")]
     public async Task<ActionResult<AnalyticsDto>> GetAnalytics(
-        [Range(1, 366)] int days = 30,
-        string? timeZone = null
-    ) => await analytics.GetAnalytics(days, timeZone);
+        [FromQuery] AnalyticsPeriod period
+    ) => await analytics.GetOverview(period);
+
+    [HttpGet("analytics/products")]
+    public async Task<ActionResult<ProductAnalyticsDto>> GetProductAnalytics(
+        [FromQuery] AnalyticsPeriod period
+    ) => await analytics.GetProducts(period);
+
+    [HttpGet("analytics/customers")]
+    public async Task<ActionResult<CustomerAnalyticsDto>> GetCustomerAnalytics(
+        [FromQuery] AnalyticsPeriod period
+    ) => await analytics.GetCustomers(period);
 
     [HttpGet("attention")]
     public async Task<ActionResult<AttentionDto>> GetAttention() => await analytics.GetAttention();

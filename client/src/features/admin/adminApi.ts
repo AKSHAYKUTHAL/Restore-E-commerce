@@ -9,7 +9,10 @@ import type {
   AdminProducts,
   Analytics,
   Attention,
+  CustomerAnalytics,
   IAdminProduct,
+  Period,
+  ProductAnalytics,
   ProductChange,
 } from "../../app/models/admin";
 import type { IProduct } from "../../app/models/product";
@@ -37,10 +40,27 @@ export const adminApi = createApi({
   // A refused change means the list was out of date, so mutations always reload it
   tagTypes: ["Products", "Orders"],
   endpoints: (builder) => ({
-    fetchAnalytics: builder.query<Analytics, number>({
-      query: (days) => ({ url: "admin/analytics", params: { days, timeZone } }),
+    fetchAnalytics: builder.query<Analytics, Period>({
+      query: (period) => ({
+        url: "admin/analytics",
+        params: { ...period, timeZone },
+      }),
       // Profit of older orders uses the current cost prices
       providesTags: ["Products", "Orders"],
+    }),
+    fetchProductAnalytics: builder.query<ProductAnalytics, Period>({
+      query: (period) => ({
+        url: "admin/analytics/products",
+        params: { ...period, timeZone },
+      }),
+      providesTags: ["Products", "Orders"],
+    }),
+    fetchCustomerAnalytics: builder.query<CustomerAnalytics, Period>({
+      query: (period) => ({
+        url: "admin/analytics/customers",
+        params: { ...period, timeZone },
+      }),
+      providesTags: ["Orders"],
     }),
     fetchAttention: builder.query<Attention, void>({
       query: () => "admin/attention",
@@ -178,6 +198,8 @@ export const adminApi = createApi({
 
 export const {
   useFetchAnalyticsQuery,
+  useFetchProductAnalyticsQuery,
+  useFetchCustomerAnalyticsQuery,
   useFetchAttentionQuery,
   useFetchAdminProductsQuery,
   useFetchAllProductsQuery,

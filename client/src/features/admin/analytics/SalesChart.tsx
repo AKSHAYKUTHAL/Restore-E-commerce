@@ -12,7 +12,6 @@ import { chartColors } from "./chartColors";
 
 type Props = {
   points: SalesPoint[];
-  daysPerPoint: number;
   // Left out while no sold product has a cost price
   showProfit: boolean;
 };
@@ -23,7 +22,6 @@ const TOOLTIP_WIDTH = 190;
 
 export default function SalesChart({
   points,
-  daysPerPoint,
   showProfit,
 }: Props) {
   const { palette } = useTheme();
@@ -91,7 +89,7 @@ export default function SalesChart({
   };
 
   const describe = (point: SalesPoint) =>
-    `${formatPointDate(point.date, daysPerPoint)}: ${series
+    `${formatPointDate(point)}: ${series
       .map(({ key, label }) => `${label} ${formatMoney(point[key])}`)
       .join(", ")}`;
 
@@ -242,7 +240,7 @@ export default function SalesChart({
               color="text.secondary"
               sx={{ mb: 0.5 }}
             >
-              {formatPointDate(activePoint.date, daysPerPoint)}
+              {formatPointDate(activePoint)}
             </Typography>
             {series.map(({ key, label, color }) => (
               <Box

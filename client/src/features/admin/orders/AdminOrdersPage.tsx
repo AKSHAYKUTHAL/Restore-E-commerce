@@ -23,6 +23,7 @@ import { getOrderStatus, orderStatuses } from "../../../lib/orderStatus";
 import { currencyFormat } from "../../../lib/util";
 import OrderStatusChip from "../../orders/OrderStatusChip";
 import { useFetchAdminOrdersQuery } from "../adminApi";
+import PageHeader from "../components/PageHeader";
 
 const PAGE_SIZE = 15;
 
@@ -82,15 +83,17 @@ export default function AdminOrdersPage() {
 
     if (!data || (isError && !isFetching))
       return (
-        <LoadError
-          message="The orders didn't load"
-          onRetry={refetch}
-        />
+        <Box sx={{ px: 3, pb: 4 }}>
+          <LoadError
+            message="The orders didn't load"
+            onRetry={refetch}
+          />
+        </Box>
       );
 
     if (data.items.length === 0)
       return (
-        <Box sx={{ py: 4 }}>
+        <Box sx={{ px: 3, pt: 1, pb: 4 }}>
           <Typography variant="h5">No orders here</Typography>
           <Button
             variant="outlined"
@@ -108,11 +111,7 @@ export default function AdminOrdersPage() {
         aria-busy={!currentData}
         sx={{ opacity: currentData ? 1 : 0.5, transition: "opacity .2s" }}
       >
-        <TableContainer
-          component={Paper}
-          elevation={0}
-          sx={{ borderRadius: 3 }}
-        >
+        <TableContainer>
           <Table
             sx={{
               "& td, & th": { borderColor: "divider" },
@@ -201,24 +200,24 @@ export default function AdminOrdersPage() {
             </TableBody>
           </Table>
         </TableContainer>
-        <AppPagination
-          metadata={data.pagination}
-          onPageChange={setPageNumber}
-        />
+        <Box sx={{ display: "flow-root", px: { xs: 2, sm: 3 } }}>
+          <AppPagination
+            metadata={data.pagination}
+            onPageChange={setPageNumber}
+          />
+        </Box>
       </Box>
     );
   };
 
   return (
     <>
-      <Typography
-        variant="h2"
-        component="h1"
-        sx={{ mb: 3 }}
+      <PageHeader title="Orders" />
+      <Paper
+        elevation={0}
+        sx={{ borderRadius: 3 }}
       >
-        Orders
-      </Typography>
-      <Box sx={{ display: "grid", gap: 2.5, mb: 3 }}>
+        <Box sx={{ display: "grid", gap: 2.5, p: { xs: 2, sm: 3 } }}>
         <ChoiceChips
           label="Status"
           value={status}
@@ -241,7 +240,8 @@ export default function AdminOrdersPage() {
           />
         </Box>
       </Box>
-      {renderOrders()}
+        {renderOrders()}
+      </Paper>
     </>
   );
 }

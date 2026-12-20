@@ -59,7 +59,7 @@ export default function AdminOrderPage() {
       >
         <Grid2 size={{ xs: 12, md: 6 }}>
           <Typography
-            variant="h2"
+            variant="h3"
             component="h1"
             sx={{ mb: 2 }}
           >

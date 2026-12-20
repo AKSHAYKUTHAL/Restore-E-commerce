@@ -1,5 +1,5 @@
-import { Skeleton } from "@mui/material";
-import { useState } from "react";
+import { Box, Skeleton } from "@mui/material";
+import { useState, type ReactNode } from "react";
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useUserInfoQuery } from "../../features/account/accountApi";
 import LoadError from "../shared/components/LoadError";
@@ -15,22 +15,26 @@ export default function RequiredAuth({ adminOnly = false }: Props) {
 
   if (user && !wasSignedIn) setWasSignedIn(true);
 
+  // The admin pages bring their own frame, which isn't there yet
+  const inFrame = (content: ReactNode) =>
+    adminOnly ? <Box sx={{ p: "var(--gutter)" }}>{content}</Box> : content;
+
   if (isLoading)
-    return (
+    return inFrame(
       <Skeleton
         variant="rounded"
         height={320}
-      />
+      />,
     );
 
   // Not knowing who is signed in isn't the same as being signed out
   const isUnknown = error && !("status" in error && error.status === 401);
   if (user === undefined && isUnknown)
-    return (
+    return inFrame(
       <LoadError
         message="We couldn't reach the shop"
         onRetry={refetch}
-      />
+      />,
     );
 
   if (!user)

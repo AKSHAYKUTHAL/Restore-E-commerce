@@ -19,7 +19,7 @@ type KeyNumberProps = {
 
 function KeyNumber({ label, value, children }: KeyNumberProps) {
   return (
-    <Box sx={{ py: 2, borderTop: 1, borderColor: "divider" }}>
+    <Box sx={{ pt: 2, borderTop: 1, borderColor: "divider" }}>
       <Typography
         component="dt"
         color="text.secondary"
@@ -52,8 +52,12 @@ export default function KeyNumbers({ current, previous, days }: Props) {
       sx={{
         m: 0,
         display: "grid",
-        gridTemplateColumns: { xs: "1fr", sm: "1fr 1fr", lg: "1fr" },
-        columnGap: 4,
+        gridTemplateColumns: {
+          xs: "1fr",
+          sm: "1fr 1fr",
+          md: "repeat(4, minmax(0, 1fr))",
+        },
+        gap: 2.5,
       }}
     >
       <KeyNumber

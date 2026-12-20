@@ -1,8 +1,11 @@
 // Spreadsheet programs run text that starts like this as a formula
 const formulaStart = /^[=+\-@\t]/;
 
+const plainNumber = /^-?\d+(\.\d+)?$/;
+
 const toCell = (value: string) => {
-  const text = formulaStart.test(value) ? `'${value}` : value;
+  const isFormula = formulaStart.test(value) && !plainNumber.test(value);
+  const text = isFormula ? `'${value}` : value;
   return /[",;\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 };
 

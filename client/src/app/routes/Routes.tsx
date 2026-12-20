@@ -16,7 +16,9 @@ import CheckoutSuccess from "../../features/checkout/checkoutSuccess";
 import OrdersPage from "../../features/orders/OrdersPage";
 import OrderDetailedPage from "../../features/orders/OrderDetailedPage";
 import AdminLayout from "../../features/admin/AdminLayout";
-import DashboardPage from "../../features/admin/dashboard/DashboardPage";
+import CustomersPage from "../../features/admin/analytics/CustomersPage";
+import OverviewPage from "../../features/admin/analytics/OverviewPage";
+import ProductSalesPage from "../../features/admin/analytics/ProductSalesPage";
 import AdminOrderPage from "../../features/admin/orders/AdminOrderPage";
 import AdminOrdersPage from "../../features/admin/orders/AdminOrdersPage";
 import ProductsPage from "../../features/admin/products/ProductsPage";
@@ -43,7 +45,9 @@ export const router = createBrowserRouter([
           {
             element: <AdminLayout />,
             children: [
-              { index: true, element: <DashboardPage /> },
+              { index: true, element: <OverviewPage /> },
+              { path: "sales", element: <ProductSalesPage /> },
+              { path: "customers", element: <CustomersPage /> },
               { path: "products", element: <ProductsPage /> },
               { path: "orders", element: <AdminOrdersPage /> },
               { path: "orders/:id", element: <AdminOrderPage /> },

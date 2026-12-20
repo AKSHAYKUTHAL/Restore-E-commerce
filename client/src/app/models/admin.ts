@@ -66,10 +66,16 @@ export type SalesSummary = {
   orders: number;
   itemsSold: number;
   itemsWithoutCost: number;
+  discounts: number;
+  discountedOrders: number;
+  refunds: number;
+  refundedOrders: number;
 };
 
 export type SalesPoint = {
   date: string;
+  // The last day it covers, which is the same day for daily points
+  end: string;
   sales: number;
   profit: number;
   orders: number;
@@ -90,6 +96,85 @@ export type Analytics = {
   points: SalesPoint[];
   bestByMoney: BestSeller[];
   bestByQuantity: BestSeller[];
+};
+
+/** Both as 2026-12-20. */
+export type Period = { from: string; to: string };
+
+export type GroupSales = {
+  name: string;
+  sales: number;
+  profit: number | null;
+  quantity: number;
+  itemsWithoutCost: number;
+};
+
+export type ProductSales = GroupSales & {
+  productId: number;
+  pictureUrl: string;
+  brand: string;
+  type: string;
+};
+
+export type StockForecast = {
+  productId: number;
+  name: string;
+  pictureUrl: string;
+  quantityInStock: number;
+  recentlySold: number;
+  daysLeft: number;
+};
+
+export type UnsoldProduct = {
+  productId: number;
+  name: string;
+  pictureUrl: string;
+  quantityInStock: number;
+  // Null without a cost price
+  tiedUp: number | null;
+  // Null when it was never sold
+  lastSold: string | null;
+};
+
+export type ProductAnalytics = {
+  types: GroupSales[];
+  brands: GroupSales[];
+  products: ProductSales[];
+  forecastDays: number;
+  forecasts: StockForecast[];
+  withoutForecast: number;
+  unsold: UnsoldProduct[];
+};
+
+export type CustomerSummary = {
+  newCustomers: number;
+  returningCustomers: number;
+  newSales: number;
+  returningSales: number;
+};
+
+export type UnfinishedSummary = {
+  orders: number;
+  value: number;
+  // Orders whose customer paid for another order later
+  paidLater: number;
+  allOrders: number;
+};
+
+export type TopCustomer = {
+  email: string;
+  name: string;
+  orders: number;
+  sales: number;
+  lastOrder: string;
+};
+
+export type CustomerAnalytics = {
+  current: CustomerSummary;
+  previous: CustomerSummary;
+  unfinished: UnfinishedSummary;
+  previousUnfinished: UnfinishedSummary;
+  topCustomers: TopCustomer[];
 };
 
 export type Attention = {

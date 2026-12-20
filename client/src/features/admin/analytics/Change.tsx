@@ -5,11 +5,23 @@ type Props = {
   current: number;
   previous: number | null;
   days: number;
+  // Such as refunds, where growing is bad news
+  moreIsWorse?: boolean;
 };
 
 /** How a number compares with the same number of days before. */
-export default function Change({ current, previous, days }: Props) {
-  const before = days > 92 ? "year before" : `${days} days before`;
+export default function Change({
+  current,
+  previous,
+  days,
+  moreIsWorse = false,
+}: Props) {
+  const before =
+    days === 364
+      ? "year before"
+      : days === 1
+        ? "day before"
+        : `${days} days before`;
 
   // A percentage only makes sense when there was something to grow from
   if (previous === null || previous <= 0)
@@ -45,7 +57,7 @@ export default function Change({ current, previous, days }: Props) {
       <Typography
         component="span"
         variant="body2"
-        color={isUp ? "success" : "error"}
+        color={isUp === moreIsWorse ? "error" : "success"}
         sx={{ fontWeight: 700 }}
       >
         <Arrow sx={{ fontSize: 15, verticalAlign: "-2px", mr: 0.25 }} />

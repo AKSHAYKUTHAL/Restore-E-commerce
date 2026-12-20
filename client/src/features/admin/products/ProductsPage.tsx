@@ -19,6 +19,7 @@ import {
   useFetchAdminProductsQuery,
   useLazyFetchAllProductsQuery,
 } from "../adminApi";
+import PageHeader from "../components/PageHeader";
 import BulkEditDialog from "./BulkEditDialog";
 import ImportDialog from "./ImportDialog";
 import ProductPanel from "./ProductPanel";
@@ -148,15 +149,17 @@ export default function ProductsPage() {
 
     if (!data || (isError && !isFetching))
       return (
-        <LoadError
-          message="Your products didn't load"
-          onRetry={refetch}
-        />
+        <Box sx={{ px: 3, pb: 4 }}>
+          <LoadError
+            message="Your products didn't load"
+            onRetry={refetch}
+          />
+        </Box>
       );
 
     if (data.items.length === 0)
       return (
-        <Box sx={{ py: 4 }}>
+        <Box sx={{ px: 3, pt: 1, pb: 4 }}>
           <Typography variant="h5">No products here</Typography>
           <Button
             variant="outlined"
@@ -174,10 +177,6 @@ export default function ProductsPage() {
         aria-busy={!currentData}
         sx={{ opacity: currentData ? 1 : 0.5, transition: "opacity .2s" }}
       >
-        <Paper
-          elevation={0}
-          sx={{ borderRadius: 3, overflow: "hidden" }}
-        >
           <ProductTable
             products={data.items}
             orderBy={filters.sort}
@@ -191,11 +190,12 @@ export default function ProductsPage() {
             onDelete={(product) => setDeletion({ open: true, product })}
             onRestore={restore}
           />
-        </Paper>
-        <AppPagination
-          metadata={data.pagination}
-          onPageChange={setPageNumber}
-        />
+        <Box sx={{ display: "flow-root", px: { xs: 2, sm: 3 } }}>
+          <AppPagination
+            metadata={data.pagination}
+            onPageChange={setPageNumber}
+          />
+        </Box>
         {selected.length > 0 && (
           <SelectionBar
             count={selected.length}
@@ -215,22 +215,7 @@ export default function ProductsPage() {
 
   return (
     <>
-      <Box
-        sx={{
-          display: "flex",
-          flexWrap: "wrap",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 2,
-          mb: 3,
-        }}
-      >
-        <Typography
-          variant="h2"
-          component="h1"
-        >
-          Products
-        </Typography>
+      <PageHeader title="Products">
         <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
           <Button
             color="inherit"
@@ -258,9 +243,13 @@ export default function ProductsPage() {
             Add product
           </Button>
         </Box>
-      </Box>
+      </PageHeader>
 
-      <Box sx={{ display: "grid", gap: 2.5, mb: 3 }}>
+      <Paper
+        elevation={0}
+        sx={{ borderRadius: 3 }}
+      >
+        <Box sx={{ display: "grid", gap: 2.5, p: { xs: 2, sm: 3 } }}>
         <ChoiceChips
           label="View"
           value={view}
@@ -290,7 +279,8 @@ export default function ProductsPage() {
         </Box>
       </Box>
 
-      {renderProducts()}
+        {renderProducts()}
+      </Paper>
 
       <ProductPanel
         open={panel.open}

@@ -10,6 +10,7 @@ import { createAppTheme } from "./theme";
 function App() {
   const { darkMode } = useAppSelector((state) => state.ui);
   const { pathname } = useLocation();
+  const isAdmin = /^\/admin(\/|$)/i.test(pathname);
   const theme = useMemo(() => createAppTheme(darkMode), [darkMode]);
 
   return (
@@ -18,28 +19,34 @@ function App() {
         getKey={({ key, pathname }) => (key === "default" ? pathname : key)}
       />
       <CssBaseline />
-      <Navbar />
-      <CartDrawer />
-      <Box
-        component="main"
-        sx={{ minHeight: "100vh" }}
-      >
-        {pathname === "/" ? (
-          <Outlet />
-        ) : (
-          <Container
-            maxWidth={false}
-            sx={{
-              px: "var(--gutter) !important",
-              pt: { xs: 12, md: 15 },
-              pb: 10,
-            }}
+      {isAdmin ? (
+        <Outlet />
+      ) : (
+        <>
+          <Navbar />
+          <CartDrawer />
+          <Box
+            component="main"
+            sx={{ minHeight: "100vh" }}
           >
-            <Outlet />
-          </Container>
-        )}
-      </Box>
-      <Footer />
+            {pathname === "/" ? (
+              <Outlet />
+            ) : (
+              <Container
+                maxWidth={false}
+                sx={{
+                  px: "var(--gutter) !important",
+                  pt: { xs: 12, md: 15 },
+                  pb: 10,
+                }}
+              >
+                <Outlet />
+              </Container>
+            )}
+          </Box>
+          <Footer />
+        </>
+      )}
     </ThemeProvider>
   );
 }

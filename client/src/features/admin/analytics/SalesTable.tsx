@@ -42,7 +42,7 @@ export default function SalesTable({
         <TableBody>
           {points.toReversed().map((point) => (
             <TableRow key={point.date}>
-              <TableCell>{formatPointDate(point.date, daysPerPoint)}</TableCell>
+              <TableCell>{formatPointDate(point)}</TableCell>
               <TableCell align="right">{point.orders}</TableCell>
               <TableCell align="right">{formatMoney(point.sales)}</TableCell>
               {showProfit && (
