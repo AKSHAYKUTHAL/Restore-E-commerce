@@ -1,6 +1,6 @@
 import { Box } from "@mui/material";
 import { Link } from "react-router-dom";
-import { categories } from "../../lib/categories";
+import { useFetchCategoriesQuery } from "../../features/catalog/catalogApi";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
 
 const linkStyles = {
@@ -11,6 +11,7 @@ const linkStyles = {
 
 export default function Footer() {
   const openCategory = useOpenCategory();
+  const { data: categories = [] } = useFetchCategoriesQuery();
 
   return (
     <Box

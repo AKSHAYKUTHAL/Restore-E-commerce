@@ -1,47 +1,60 @@
 import { ArrowForward } from "@mui/icons-material";
-import { Box, Button, Typography } from "@mui/material";
+import { Box, Button, Skeleton, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
-import { categories } from "../../lib/categories";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
+import { useFetchCategoriesQuery } from "../catalog/catalogApi";
 import FeaturedRail from "./FeaturedRail";
 import SlopeHero from "./SlopeHero";
 
 export default function HomePage() {
   const openCategory = useOpenCategory();
+  const { data: categories = [], isLoading } = useFetchCategoriesQuery();
 
   return (
     <>
       <SlopeHero />
 
       <Box sx={{ px: "var(--gutter)", py: { xs: 8, md: 14 } }}>
-        <Typography
-          variant="h2"
-          className="reveal"
-          sx={{ mb: 4 }}
-        >
-          Kitted out, head to toe
-        </Typography>
-        <div className="panels">
-          {categories.map(({ name, image }) => (
-            <Link
-              key={name}
-              className="panel"
-              to="/catalog"
-              viewTransition
-              onClick={() => openCategory(name)}
+        {(isLoading || categories.length > 0) && (
+          <>
+            <Typography
+              variant="h2"
+              className="reveal"
+              sx={{ mb: 4 }}
             >
-              <img
-                src={image}
-                alt=""
-                loading="lazy"
-              />
-              <span className="panel__label">
-                {name}
-                <ArrowForward />
-              </span>
-            </Link>
-          ))}
-        </div>
+              Kitted out, head to toe
+            </Typography>
+            <div className="panels">
+              {isLoading &&
+                [1, 2, 3, 4].map((x) => (
+                  <Skeleton
+                    key={x}
+                    variant="rectangular"
+                    className="panel"
+                  />
+                ))}
+              {categories.map(({ name, pictureUrl }) => (
+                <Link
+                  key={name}
+                  className="panel"
+                  to="/catalog"
+                  viewTransition
+                  onClick={() => openCategory(name)}
+                >
+                  <img
+                    src={pictureUrl}
+                    alt=""
+                    loading="lazy"
+                  />
+                  <span className="panel__label">
+                    <span>{name}</span>
+                    <ArrowForward />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </>
+        )}
 
         <Box sx={{ mt: { xs: 9, md: 16 } }}>
           <FeaturedRail />

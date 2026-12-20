@@ -92,13 +92,15 @@ img {
 /* ---------- Category panels ---------- */
 .panels {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
-  height: clamp(420px, 62vh, 600px);
 }
 .panel {
   position: relative;
-  flex: 1;
+  /* At most five next to each other */
+  flex: 1 1 17%;
   min-width: 0;
+  height: clamp(420px, 62vh, 600px);
   overflow: hidden;
   border-radius: 22px;
   color: #fff;
@@ -130,7 +132,19 @@ img {
   font-stretch: 125%;
   letter-spacing: -0.03em;
 }
+.panels:has(> :nth-child(5)) .panel__label {
+  font-size: clamp(1.15rem, 1.7vw, 1.6rem);
+}
+.panel__label span {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
 .panel__label svg {
+  flex-shrink: 0;
   transition: transform 0.4s var(--ease);
 }
 @media (hover: hover) {
@@ -149,13 +163,16 @@ img {
   .panels {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    height: auto;
   }
   .panel {
+    height: auto;
     aspect-ratio: 4 / 5;
   }
   .panel__label {
     inset: auto 14px 14px;
+  }
+  .panels:has(> :nth-child(5)) .panel__label {
+    font-size: 1rem;
   }
 }
 

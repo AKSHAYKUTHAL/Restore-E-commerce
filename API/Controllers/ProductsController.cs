@@ -15,6 +15,7 @@ namespace API.Controllers
         StoreContext context,
         IMapper mapper,
         ImageService imageService,
+        BulkProductsService bulkProducts,
         ILogger<ProductsController> logger
     ) : BaseApiController
     {
@@ -66,6 +67,15 @@ namespace API.Controllers
             return Ok(new { brands, types });
         }
 
+        [HttpGet("categories")]
+        public async Task<ActionResult<List<CategoryDto>>> GetCategories() =>
+            await context
+                .Products.NotDeleted()
+                .GroupBy(x => x.Type)
+                .OrderBy(x => x.Key)
+                .Select(x => new CategoryDto(x.Key, x.OrderBy(p => p.Id).First().PictureUrl))
+                .ToListAsync();
+
         [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<Product>> CreateProduct(CreateProductDto productDto)
@@ -84,6 +94,16 @@ namespace API.Controllers
 
                 product.PictureUrl = imageResult.SecureUrl.AbsoluteUri;
                 product.PublicId = imageResult.PublicId;
+            }
+            else
+            {
+                var source = await context.Products.FindAsync(productDto.CopyPhotoFrom ?? 0);
+
+                if (source == null)
+                    return BadRequest("Please add a photo");
+
+                product.PictureUrl = source.PictureUrl;
+                product.PublicId = source.PublicId;
             }
 
             context.Products.Add(product);
@@ -116,7 +136,7 @@ namespace API.Controllers
             // Apply the admin's change to the current stock, so items that sold while the
             // form was open aren't put back
             if (updateProductDto.LoadedQuantity is { } loaded)
-                product.QuantityInStock = ApplyStockChange(
+                product.QuantityInStock = ProductExtensions.ApplyStockChange(
                     currentStock,
                     updateProductDto.QuantityInStock,
                     loaded
@@ -149,9 +169,11 @@ namespace API.Controllers
                 return BadRequest(ChangedElsewhere);
             }
 
-            // Only delete the old image once nothing points to it, including past orders
+            // Only delete the old image once nothing points to it: not a duplicate of this
+            // product, and not a past order
             if (
                 product.PublicId != oldImageId
+                && !await context.Products.AnyAsync(x => x.PictureUrl == oldPictureUrl)
                 && !await context.Orders.AnyAsync(order =>
                     order.OrderItems.Any(x => x.ItemOrdered.PictureUrl == oldPictureUrl)
                 )
@@ -162,12 +184,17 @@ namespace API.Controllers
         }
 
         [Authorize(Roles = "Admin")]
+        [HttpPut("bulk")]
+        public async Task<ActionResult> UpdateProducts(List<ProductChangeDto> changes) =>
+            await bulkProducts.Save(changes) is { } error ? BadRequest(error) : NoContent();
+
+        [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}/stock")]
         public Task<ActionResult> UpdateStock(int id, UpdateStockDto stockDto) =>
             ChangeProduct(
                 id,
                 product =>
-                    product.QuantityInStock = ApplyStockChange(
+                    product.QuantityInStock = ProductExtensions.ApplyStockChange(
                         product.QuantityInStock,
                         stockDto.QuantityInStock,
                         stockDto.LoadedQuantity
@@ -257,10 +284,6 @@ namespace API.Controllers
 
             return Ok(new { product.QuantityInStock });
         }
-
-        // Adds or subtracts the admin's change, so items sold in the meantime aren't put back
-        private static int ApplyStockChange(int current, int wanted, int loaded) =>
-            Math.Max(current + wanted - loaded, 0);
 
         // "angular " becomes the existing "Angular", so the shop doesn't list a brand twice
         private async Task ReuseExistingNames(Product product)

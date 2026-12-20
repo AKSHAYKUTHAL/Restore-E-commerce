@@ -1,6 +1,8 @@
-import { Add } from "@mui/icons-material";
+import { Add, FileDownload, FileUpload } from "@mui/icons-material";
 import { Box, Button, Paper, Skeleton, Typography } from "@mui/material";
+import { format } from "date-fns";
 import { useEffect, useState } from "react";
+import { toast } from "react-toastify";
 import type { IAdminProduct, ProductView } from "../../../app/models/admin";
 import AppPagination from "../../../app/shared/components/AppPagination";
 import ChoiceChips from "../../../app/shared/components/ChoiceChips";
@@ -8,12 +10,22 @@ import ConfirmDialog from "../../../app/shared/components/ConfirmDialog";
 import FilterSelect from "../../../app/shared/components/FilterSelect";
 import LoadError from "../../../app/shared/components/LoadError";
 import SearchField from "../../../app/shared/components/SearchField";
+import { downloadCsv } from "../../../lib/csv";
 import { useUrlFilters } from "../../../lib/hooks/useUrlFilters";
+import { countProducts } from "../../../lib/productChanges";
+import { toSheet } from "../../../lib/productSheet";
 import { useFetchFiltersQuery } from "../../catalog/catalogApi";
-import { useFetchAdminProductsQuery } from "../adminApi";
+import {
+  useFetchAdminProductsQuery,
+  useLazyFetchAllProductsQuery,
+} from "../adminApi";
+import BulkEditDialog from "./BulkEditDialog";
+import ImportDialog from "./ImportDialog";
 import ProductPanel from "./ProductPanel";
 import ProductTable from "./ProductTable";
+import SelectionBar from "./SelectionBar";
 import { useProductRemoval } from "./useProductRemoval";
+import { useSaveChanges } from "./useSaveChanges";
 
 const PAGE_SIZE = 10;
 
@@ -37,17 +49,17 @@ export default function ProductsPage() {
     useUrlFilters(defaults);
   const view = views.find((x) => x === filters.view) ?? "All";
 
+  const listed = {
+    view,
+    searchTerm: filters.search,
+    brands: filters.brand,
+    types: filters.type,
+    orderBy: filters.sort,
+  };
+
   const { data, currentData, isLoading, isFetching, isError, refetch } =
     useFetchAdminProductsQuery(
-      {
-        view,
-        searchTerm: filters.search,
-        brands: filters.brand,
-        types: filters.type,
-        orderBy: filters.sort,
-        pageNumber,
-        pageSize: PAGE_SIZE,
-      },
+      { ...listed, pageNumber, pageSize: PAGE_SIZE },
       { refetchOnMountOrArgChange: true },
     );
   const { data: options } = useFetchFiltersQuery();
@@ -57,11 +69,57 @@ export default function ProductsPage() {
   const [panel, setPanel] = useState<{
     open: boolean;
     product?: IAdminProduct;
+    isCopy?: boolean;
   }>({ open: false });
   const [deletion, setDeletion] = useState<{
     open: boolean;
     product?: IAdminProduct;
   }>({ open: false });
+
+  // Ticks belong to one list. Another search or view starts without any, so products that
+  // are out of sight can't be changed by accident
+  const list = JSON.stringify({ ...listed, orderBy: undefined });
+  const [selection, setSelection] = useState({ list, ids: [] as number[] });
+  const selected = selection.list === list ? selection.ids : [];
+  const setSelected = (ids: number[]) => setSelection({ list, ids });
+
+  const [openDialog, setOpenDialog] = useState<"edit" | "delete" | "import">();
+  const closeDialog = () => setOpenDialog(undefined);
+  const [fetchAll, { isFetching: isFetchingAll }] =
+    useLazyFetchAllProductsQuery();
+  const { save, isSaving } = useSaveChanges();
+
+  // On every page, not only this one
+  const fetchListed = async () => {
+    try {
+      return await fetchAll(listed).unwrap();
+    } catch {
+      toast.error("Your products didn't load. Please try again");
+    }
+  };
+
+  const selectAll = async () => {
+    const products = await fetchListed();
+    if (products) setSelected(products.map((x) => x.id));
+  };
+
+  const exportProducts = async () => {
+    const products = await fetchListed();
+    if (products)
+      downloadCsv(
+        `products-${format(new Date(), "yyyy-MM-dd")}.csv`,
+        toSheet(products),
+      );
+  };
+
+  const removeSelected = async (isDeleted: boolean) => {
+    const count = selected.length;
+    const isSaved = await save(
+      selected.map((id) => ({ id, isDeleted })),
+      `${countProducts(count)} ${count === 1 ? "is" : "are"} ${isDeleted ? "deleted" : "back in the shop"}`,
+    );
+    if (isSaved) setSelected([]);
+  };
 
   // Deleting the last product of the last page leaves that page empty
   const totalPages = currentData?.pagination.totalPages ?? 0;
@@ -123,8 +181,13 @@ export default function ProductsPage() {
           <ProductTable
             products={data.items}
             orderBy={filters.sort}
+            selected={selected}
+            onSelect={setSelected}
             onSort={(sort) => setFilters({ sort })}
             onEdit={(product) => setPanel({ open: true, product })}
+            onDuplicate={(product) =>
+              setPanel({ open: true, product, isCopy: true })
+            }
             onDelete={(product) => setDeletion({ open: true, product })}
             onRestore={restore}
           />
@@ -133,6 +196,19 @@ export default function ProductsPage() {
           metadata={data.pagination}
           onPageChange={setPageNumber}
         />
+        {selected.length > 0 && (
+          <SelectionBar
+            count={selected.length}
+            total={data.pagination.totalCount}
+            isDeletedView={view === "Deleted"}
+            isBusy={isSaving || isFetchingAll}
+            onSelectAll={selectAll}
+            onEdit={() => setOpenDialog("edit")}
+            onDelete={() => setOpenDialog("delete")}
+            onRestore={() => removeSelected(false)}
+            onClear={() => setSelected([])}
+          />
+        )}
       </Box>
     );
   };
@@ -155,14 +231,33 @@ export default function ProductsPage() {
         >
           Products
         </Typography>
-        <Button
-          variant="contained"
-          size="large"
-          startIcon={<Add />}
-          onClick={() => setPanel({ open: true })}
-        >
-          Add product
-        </Button>
+        <Box sx={{ display: "flex", flexWrap: "wrap", gap: 1 }}>
+          <Button
+            color="inherit"
+            size="large"
+            startIcon={<FileDownload />}
+            disabled={isFetchingAll || !data?.items.length}
+            onClick={exportProducts}
+          >
+            Export
+          </Button>
+          <Button
+            color="inherit"
+            size="large"
+            startIcon={<FileUpload />}
+            onClick={() => setOpenDialog("import")}
+          >
+            Import
+          </Button>
+          <Button
+            variant="contained"
+            size="large"
+            startIcon={<Add />}
+            onClick={() => setPanel({ open: true })}
+          >
+            Add product
+          </Button>
+        </Box>
       </Box>
 
       <Box sx={{ display: "grid", gap: 2.5, mb: 3 }}>
@@ -200,6 +295,7 @@ export default function ProductsPage() {
       <ProductPanel
         open={panel.open}
         product={panel.product}
+        isCopy={panel.isCopy}
         onClose={() => setPanel((current) => ({ ...current, open: false }))}
       />
       <ConfirmDialog
@@ -212,12 +308,37 @@ export default function ProductsPage() {
           // A second click while the dialog closes
           if (!deletion.open) return;
           setDeletion((current) => ({ ...current, open: false }));
-          if (deletion.product) remove(deletion.product);
+          if (!deletion.product) return;
+          setSelected(selected.filter((id) => id !== deletion.product?.id));
+          remove(deletion.product);
         }}
         onCancel={() =>
           setDeletion((current) => ({ ...current, open: false }))
         }
       />
+      <ConfirmDialog
+        open={openDialog === "delete"}
+        title={`Delete ${countProducts(selected.length)}?`}
+        message="Shoppers won't see them anymore. Past orders keep them, and you can restore them later."
+        confirmLabel="Delete"
+        cancelLabel="Keep them"
+        onConfirm={() => {
+          closeDialog();
+          removeSelected(true);
+        }}
+        onCancel={closeDialog}
+      />
+      {openDialog === "edit" && (
+        <BulkEditDialog
+          ids={selected}
+          onSaved={() => {
+            closeDialog();
+            setSelected([]);
+          }}
+          onClose={closeDialog}
+        />
+      )}
+      {openDialog === "import" && <ImportDialog onClose={closeDialog} />}
     </>
   );
 }

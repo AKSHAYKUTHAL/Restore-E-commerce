@@ -23,20 +23,17 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useUserInfoQuery } from "../../features/account/accountApi";
 import { useFetchCartQuery } from "../../features/cart/cartApi";
-import { categories } from "../../lib/categories";
+import { useFetchCategoriesQuery } from "../../features/catalog/catalogApi";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
 import { useAppDispatch, useAppSelector } from "../store/store";
+import ShopNav from "./ShopNav";
 import { setCartOpen, setDarkMode } from "./uiSlice";
 import UserMenu from "./UserMenu";
-
-const shopLinks = [
-  { title: "Shop all", type: undefined },
-  ...categories.map(({ name }) => ({ title: name, type: name })),
-];
 
 export default function Navbar() {
   const { data: user, isLoading: checkingUser } = useUserInfoQuery();
   const { data: cart } = useFetchCartQuery();
+  const { data: categories = [] } = useFetchCategoriesQuery();
   const { pendingRequests, darkMode } = useAppSelector((state) => state.ui);
   const dispatch = useAppDispatch();
   const openCategory = useOpenCategory();
@@ -44,6 +41,10 @@ export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
   const scrolled = useScrollTrigger({ disableHysteresis: true, threshold: 40 });
 
+  const shopLinks = [
+    { title: "Shop all", type: undefined },
+    ...categories.map(({ name }) => ({ title: name, type: name })),
+  ];
   const overHero = pathname === "/" && !scrolled;
   const itemCount =
     cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
@@ -88,27 +89,12 @@ export default function Navbar() {
           Re-Store
         </Box>
 
-        <Box
-          component="nav"
-          aria-label="Shop"
-          sx={{ display: { xs: "none", md: "flex" }, gap: 0.5 }}
-        >
-          {shopLinks.map(({ title, type }) => (
-            <Button
-              key={title}
-              component={Link}
-              to="/catalog"
-              viewTransition
-              color="inherit"
-              onClick={() => openCategory(type)}
-              sx={{ px: 1.75, fontWeight: 600 }}
-            >
-              {title}
-            </Button>
-          ))}
-        </Box>
-
-        <Box sx={{ flexGrow: 1 }} />
+        <ShopNav
+          links={shopLinks}
+          onOpen={openCategory}
+        />
+        {/* On phones, where the links are in the menu */}
+        <Box sx={{ flexGrow: 1, display: { md: "none" } }} />
 
         <IconButton
           color="inherit"
@@ -203,6 +189,7 @@ export default function Navbar() {
                 color: "text.primary",
                 textDecoration: "none",
                 typography: "h3",
+                overflowWrap: "anywhere",
                 py: 1.5,
               }}
             >

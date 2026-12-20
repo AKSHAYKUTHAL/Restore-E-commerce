@@ -54,23 +54,28 @@ public class AdminController(
             await matching.CountAsync(x => x.IsDeleted)
         );
 
-        var view = productParams.View switch
-        {
-            ProductView.Low => available.LowStock(),
-            ProductView.Out => available.OutOfStock(),
-            ProductView.NoCost => available.WithoutCost(),
-            ProductView.Deleted => matching.Where(x => x.IsDeleted),
-            _ => available,
-        };
-
         var page = await PagedList<AdminProductDto>.ToPagedList(
-            view.Sort(productParams.OrderBy).ProjectToAdminDto(),
+            matching.InView(productParams.View).Sort(productParams.OrderBy).ProjectToAdminDto(),
             productParams.PageNumber,
             productParams.PageSize
         );
 
         return new AdminProductsDto(page, page.Metadata, counts);
     }
+
+    // Every page at once, for spreadsheets and for changing many products together
+    [HttpGet("products/all")]
+    public async Task<ActionResult<List<AdminProductDto>>> GetAllProducts(
+        [FromQuery] AdminProductParams productParams
+    ) =>
+        await context
+            .Products.AsNoTracking()
+            .Search(productParams.SearchTerm)
+            .Filter(productParams.Brands, productParams.Types)
+            .InView(productParams.View)
+            .Sort(productParams.OrderBy)
+            .ProjectToAdminDto()
+            .ToListAsync();
 
     [HttpGet("orders")]
     public async Task<ActionResult<AdminOrdersDto>> GetOrders(

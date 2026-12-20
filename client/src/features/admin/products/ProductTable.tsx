@@ -1,7 +1,13 @@
-import { DeleteOutline, Edit, RestoreFromTrash } from "@mui/icons-material";
+import {
+  ContentCopy,
+  DeleteOutline,
+  Edit,
+  RestoreFromTrash,
+} from "@mui/icons-material";
 import {
   Box,
   Button,
+  Checkbox,
   IconButton,
   Table,
   TableBody,
@@ -24,8 +30,12 @@ import StockEditor from "./StockEditor";
 type Props = {
   products: IAdminProduct[];
   orderBy: string;
+  // Can include products of other pages
+  selected: number[];
+  onSelect: (ids: number[]) => void;
   onSort: (orderBy: string) => void;
   onEdit: (product: IAdminProduct) => void;
+  onDuplicate: (product: IAdminProduct) => void;
   onDelete: (product: IAdminProduct) => void;
   onRestore: (product: IAdminProduct) => void;
 };
@@ -36,11 +46,23 @@ const fromTablet = { display: { xs: "none", md: "table-cell" } };
 export default function ProductTable({
   products,
   orderBy,
+  selected,
+  onSelect,
   onSort,
   onEdit,
+  onDuplicate,
   onDelete,
   onRestore,
 }: Props) {
+  const pageIds = products.map((x) => x.id);
+  const tickedHere = pageIds.filter((id) => selected.includes(id)).length;
+  const isPageTicked = tickedHere === pageIds.length;
+
+  const tick = (ids: number[], isTicked: boolean) => {
+    const others = selected.filter((id) => !ids.includes(id));
+    onSelect(isTicked ? [...others, ...ids] : others);
+  };
+
   const renderSortLabel = (label: string, key: string) => {
     const isDescending = orderBy === `${key}Desc`;
     const isActive = isDescending || orderBy === key;
@@ -68,6 +90,16 @@ export default function ProductTable({
       >
         <TableHead>
           <TableRow>
+            <TableCell padding="checkbox">
+              <Checkbox
+                checked={isPageTicked}
+                indeterminate={tickedHere > 0 && !isPageTicked}
+                onChange={() => tick(pageIds, !isPageTicked)}
+                inputProps={{
+                  "aria-label": "Select every product on this page",
+                }}
+              />
+            </TableCell>
             <TableCell>{renderSortLabel("Product", "name")}</TableCell>
             <TableCell
               align="right"
@@ -97,7 +129,17 @@ export default function ProductTable({
             const profit = costPrice === null ? null : price - costPrice;
 
             return (
-              <TableRow key={id}>
+              <TableRow
+                key={id}
+                selected={selected.includes(id)}
+              >
+                <TableCell padding="checkbox">
+                  <Checkbox
+                    checked={selected.includes(id)}
+                    onChange={(e) => tick([id], e.target.checked)}
+                    inputProps={{ "aria-label": `Select ${name}` }}
+                  />
+                </TableCell>
                 <TableCell>
                   <Box sx={{ display: "flex", alignItems: "center", gap: 2 }}>
                     <Box sx={{ display: { xs: "none", sm: "block" } }}>
@@ -164,7 +206,8 @@ export default function ProductTable({
                 </TableCell>
                 <TableCell
                   align="right"
-                  sx={{ whiteSpace: "nowrap" }}
+                  // Phones show the buttons below each other
+                  sx={{ whiteSpace: { sm: "nowrap" } }}
                 >
                   {isDeleted ? (
                     <Button
@@ -183,6 +226,14 @@ export default function ProductTable({
                           onClick={() => onEdit(product)}
                         >
                           <Edit />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Duplicate">
+                        <IconButton
+                          aria-label={`Duplicate ${name}`}
+                          onClick={() => onDuplicate(product)}
+                        >
+                          <ContentCopy />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Delete">

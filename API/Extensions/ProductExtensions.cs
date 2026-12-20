@@ -1,5 +1,6 @@
 using API.DTOs;
 using API.Entities;
+using API.RequestHelpers;
 
 namespace API.Extensions;
 
@@ -16,6 +17,20 @@ public static class ProductExtensions
 
     public static IQueryable<Product> WithoutCost(this IQueryable<Product> query) =>
         query.Where(x => x.CostPrice == null);
+
+    public static IQueryable<Product> InView(this IQueryable<Product> query, ProductView view) =>
+        view switch
+        {
+            ProductView.Low => query.NotDeleted().LowStock(),
+            ProductView.Out => query.NotDeleted().OutOfStock(),
+            ProductView.NoCost => query.NotDeleted().WithoutCost(),
+            ProductView.Deleted => query.Where(x => x.IsDeleted),
+            _ => query.NotDeleted(),
+        };
+
+    // Adds or subtracts the admin's change, so items sold in the meantime aren't put back
+    public static int ApplyStockChange(int current, int wanted, int loaded) =>
+        Math.Max(current + wanted - loaded, 0);
 
     public static IQueryable<AdminProductDto> ProjectToAdminDto(this IQueryable<Product> query) =>
         query.Select(x => new AdminProductDto

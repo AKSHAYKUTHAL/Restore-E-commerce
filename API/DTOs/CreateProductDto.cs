@@ -18,8 +18,10 @@ public class CreateProductDto
     [CostPriceRange]
     public long? CostPrice { get; set; }
 
-    [Required]
-    public IFormFile File { get; set; } = null!;
+    // Either a new photo, or the product to take it from
+    public IFormFile? File { get; set; }
+
+    public int? CopyPhotoFrom { get; set; }
 
     // [Required]
     // public required string PictureUrl { get; set; } = string.Empty;

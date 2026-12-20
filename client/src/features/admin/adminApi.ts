@@ -9,6 +9,8 @@ import type {
   AdminProducts,
   Analytics,
   Attention,
+  IAdminProduct,
+  ProductChange,
 } from "../../app/models/admin";
 import type { IProduct } from "../../app/models/product";
 import { filterEmptyValues } from "../../lib/util";
@@ -47,6 +49,17 @@ export const adminApi = createApi({
     fetchAdminProducts: builder.query<AdminProducts, AdminProductParams>({
       query: (params) => ({
         url: "admin/products",
+        params: filterEmptyValues(params),
+      }),
+      providesTags: ["Products"],
+    }),
+    // Every page at once
+    fetchAllProducts: builder.query<
+      IAdminProduct[],
+      Omit<AdminProductParams, "pageNumber" | "pageSize">
+    >({
+      query: (params) => ({
+        url: "admin/products/all",
         params: filterEmptyValues(params),
       }),
       providesTags: ["Products"],
@@ -111,6 +124,12 @@ export const adminApi = createApi({
       onQueryStarted: refreshShop,
       invalidatesTags: ["Products"],
     }),
+    // Saves all of them, or none
+    changeProducts: builder.mutation<void, ProductChange[]>({
+      query: (body) => ({ url: "products/bulk", method: "PUT", body }),
+      onQueryStarted: refreshShop,
+      invalidatesTags: ["Products"],
+    }),
     updateStock: builder.mutation<
       { quantityInStock: number },
       { id: number; quantityInStock: number; loadedQuantity: number }
@@ -161,6 +180,8 @@ export const {
   useFetchAnalyticsQuery,
   useFetchAttentionQuery,
   useFetchAdminProductsQuery,
+  useFetchAllProductsQuery,
+  useLazyFetchAllProductsQuery,
   useFetchAdminOrdersQuery,
   useFetchAdminOrderQuery,
   useShipOrderMutation,
@@ -170,6 +191,7 @@ export const {
   useReturnStockMutation,
   useCreateProductMutation,
   useUpdateProductMutation,
+  useChangeProductsMutation,
   useUpdateStockMutation,
   useUpdatePriceMutation,
   useUpdateCostPriceMutation,

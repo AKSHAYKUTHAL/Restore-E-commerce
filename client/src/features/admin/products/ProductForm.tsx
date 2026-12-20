@@ -33,6 +33,8 @@ import ProfitHint from "./ProfitHint";
 type Props = {
   // Without a product, the form adds a new one
   product?: IAdminProduct;
+  // Adds a new product that starts with the values of this one
+  isCopy?: boolean;
   onClose: () => void;
   // Closes too, but asks first when there are unsaved changes
   onRequestClose: () => void;
@@ -42,14 +44,17 @@ type Props = {
   onStay: () => void;
 };
 
-const getDefaults = (product?: IAdminProduct): ProductInput => ({
-  name: product?.name ?? "",
+const getDefaults = (
+  product: IAdminProduct | undefined,
+  isCopy: boolean,
+): ProductInput => ({
+  name: product && isCopy ? `${product.name} (copy)` : (product?.name ?? ""),
   description: product?.description ?? "",
   price: toDollars(product?.price),
   costPrice: toDollars(product?.costPrice),
   type: product?.type ?? "",
   brand: product?.brand ?? "",
-  quantityInStock: product?.quantityInStock.toString() ?? "",
+  quantityInStock: isCopy ? "0" : (product?.quantityInStock.toString() ?? ""),
   pictureUrl: product?.pictureUrl ?? "",
   file: null,
 });
@@ -63,13 +68,14 @@ const inDollars = {
 
 export default function ProductForm({
   product,
+  isCopy = false,
   onClose,
   onRequestClose,
   onDirtyChange,
   closeRequested,
   onStay,
 }: Props) {
-  const [defaultValues] = useState(() => getDefaults(product));
+  const [defaultValues] = useState(() => getDefaults(product, isCopy));
   const {
     control,
     handleSubmit,
@@ -81,6 +87,7 @@ export default function ProductForm({
     defaultValues,
   });
   const values = { ...defaultValues, ...useWatch({ control }) };
+  const isEdit = !!product && !isCopy;
   const photo = usePhotoUrl(values.file) ?? values.pictureUrl;
 
   const { data: filters } = useFetchFiltersQuery();
@@ -112,7 +119,7 @@ export default function ProductForm({
     if (data.file) formData.append("file", data.file);
 
     try {
-      if (product) {
+      if (product && isEdit) {
         formData.append("id", product.id.toString());
         // Lets the API apply the change to the current stock, not to this older number
         formData.append("loadedQuantity", defaultValues.quantityInStock);
@@ -121,6 +128,8 @@ export default function ProductForm({
           describeSave(data.name, data.quantityInStock, quantityInStock),
         );
       } else {
+        if (product && !data.file)
+          formData.append("copyPhotoFrom", product.id.toString());
         await createProduct(formData).unwrap();
         toast.success(`${data.name} is now in the shop`);
       }
@@ -161,7 +170,7 @@ export default function ProductForm({
           variant="h4"
           component="h2"
         >
-          {product ? "Edit product" : "New product"}
+          {isEdit ? "Edit product" : "New product"}
         </Typography>
         <IconButton
           aria-label="Close"
@@ -292,9 +301,9 @@ export default function ProductForm({
           type="submit"
           variant="contained"
           loading={isSubmitting}
-          disabled={!isDirty}
+          disabled={!isDirty && !isCopy}
         >
-          {product ? "Save changes" : "Add product"}
+          {isEdit ? "Save changes" : "Add product"}
         </LoadingButton>
       </Box>
 

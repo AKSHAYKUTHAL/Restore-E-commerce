@@ -6,11 +6,17 @@ import ProductForm from "./ProductForm";
 type Props = {
   open: boolean;
   product?: IAdminProduct;
+  isCopy?: boolean;
   onClose: () => void;
 };
 
 /** Slides in over the list, so the list stays where it was. */
-export default function ProductPanel({ open, product, onClose }: Props) {
+export default function ProductPanel({
+  open,
+  product,
+  isCopy,
+  onClose,
+}: Props) {
   const [isDirty, setIsDirty] = useState(false);
   const [closeRequested, setCloseRequested] = useState(false);
 
@@ -35,6 +41,7 @@ export default function ProductPanel({ open, product, onClose }: Props) {
     >
       <ProductForm
         product={product}
+        isCopy={isCopy}
         onClose={close}
         onRequestClose={requestClose}
         onDirtyChange={setIsDirty}

@@ -1,5 +1,5 @@
 import { createApi } from "@reduxjs/toolkit/query/react";
-import type { IProduct } from "../../app/models/product";
+import type { Category, IProduct } from "../../app/models/product";
 import { baseQueryWithErrorHandling } from "../../app/api/baseApi";
 import type { ProductParams } from "../../app/models/productParams";
 import { filterEmptyValues } from "../../lib/util";
@@ -37,6 +37,10 @@ export const catalogApi = createApi({
       query: () => "products/filters",
       providesTags: ["Products"],
     }),
+    fetchCategories: builder.query<Category[], void>({
+      query: () => "products/categories",
+      providesTags: ["Products"],
+    }),
   }),
 });
 
@@ -44,4 +48,5 @@ export const {
   useFetchProductDetailsQuery,
   useFetchProductsQuery,
   useFetchFiltersQuery,
+  useFetchCategoriesQuery,
 } = catalogApi;

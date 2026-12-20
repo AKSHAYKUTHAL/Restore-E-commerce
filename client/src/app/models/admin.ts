@@ -25,6 +25,22 @@ export type AdminProducts = {
   counts: { all: number; low: number; out: number; noCost: number; deleted: number };
 };
 
+// Whatever is left out stays as it is
+export type ProductChange = {
+  id: number;
+  name?: string;
+  description?: string;
+  brand?: string;
+  type?: string;
+  price?: number;
+  costPrice?: number;
+  removeCostPrice?: boolean;
+  quantityInStock?: number;
+  // The stock that the new amount was based on
+  loadedQuantity?: number;
+  isDeleted?: boolean;
+};
+
 export type AdminOrderParams = {
   searchTerm: string;
   status: string;
