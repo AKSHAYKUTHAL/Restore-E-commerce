@@ -55,7 +55,10 @@ public class OrdersService(
 
         // A late failure event released the stock, but the customer has now paid
         if (order.OrderStatus == OrderStatus.PaymentFailed)
+        {
             await TakeStockForPaidOrder(order);
+            context.RecordStockChanges(order, StockReason.Order);
+        }
 
         order.OrderStatus =
             order.GetTotal() == amountPaid
@@ -93,6 +96,7 @@ public class OrdersService(
         if (order?.OrderStatus == OrderStatus.Pending)
         {
             await ReleaseStock(order);
+            context.RecordStockChanges(order, StockReason.OrderNotPaid);
             order.OrderStatus = OrderStatus.PaymentFailed;
         }
 
@@ -167,7 +171,11 @@ public class OrdersService(
         );
 
     /// <summary>Only call this once the money has been given back.</summary>
-    public Task<string?> MarkRefunded(int orderId, bool returnStock) =>
+    public Task<string?> MarkRefunded(
+        int orderId,
+        bool returnStock,
+        string? changedBy = null
+    ) =>
         ChangeOrder(
             orderId,
             async order =>
@@ -181,7 +189,7 @@ public class OrdersService(
                 }
 
                 if (returnStock)
-                    await ReturnStockOnce(order);
+                    await ReturnStockOnce(order, changedBy);
 
                 return null;
             }
@@ -203,7 +211,7 @@ public class OrdersService(
     }
 
     /// <summary>Puts the items of a refunded order back, for example once a parcel returns.</summary>
-    public Task<string?> ReturnStock(int orderId) =>
+    public Task<string?> ReturnStock(int orderId, string changedBy) =>
         ChangeOrder(
             orderId,
             async order =>
@@ -211,7 +219,7 @@ public class OrdersService(
                 if (order.OrderStatus != OrderStatus.Refunded)
                     return "Only items of refunded orders can be put back";
 
-                await ReturnStockOnce(order);
+                await ReturnStockOnce(order, changedBy);
                 return null;
             }
         );
@@ -224,12 +232,13 @@ public class OrdersService(
     private static bool IsPaid(Order order) =>
         order.OrderStatus is not (OrderStatus.Pending or OrderStatus.PaymentFailed);
 
-    private async Task ReturnStockOnce(Order order)
+    private async Task ReturnStockOnce(Order order, string? changedBy)
     {
         if (order.StockReturned)
             return;
 
         await ReleaseStock(order);
+        context.RecordStockChanges(order, StockReason.OrderRefunded, changedBy);
         order.StockReturned = true;
     }
 
@@ -338,6 +347,8 @@ public class OrdersService(
         order.Subtotal = subtotal;
         order.DeliveryFee = deliveryFee;
         order.Discount = discount;
+
+        context.RecordStockChanges(order, StockReason.Order);
 
         await context.SaveChangesAsync();
 

@@ -13,6 +13,7 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<Product> Products { get; set; }
     public required DbSet<Cart> Carts { get; set; }
     public required DbSet<Order> Orders { get; set; }
+    public required DbSet<StockChange> StockChanges { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -32,6 +33,8 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             order.Property(x => x.DeliveredAt).HasConversion(utc);
             order.Property(x => x.RefundedAt).HasConversion(utc);
         });
+
+        builder.Entity<StockChange>().Property(x => x.Date).HasConversion(utc);
 
         builder
             .Entity<IdentityRole>()

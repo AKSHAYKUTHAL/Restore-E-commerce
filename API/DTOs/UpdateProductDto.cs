@@ -1,5 +1,6 @@
 using System;
 using System.ComponentModel.DataAnnotations;
+using API.Entities;
 
 namespace API.DTOs;
 
@@ -38,4 +39,10 @@ public class UpdateProductDto
 
     // The stock shown when the form was opened
     public int? LoadedQuantity { get; set; }
+
+    [AdminStockReason]
+    public StockReason? StockReason { get; set; }
+
+    [LowStockLevelRange]
+    public int? LowStockLevel { get; set; }
 }

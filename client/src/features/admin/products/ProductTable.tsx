@@ -2,6 +2,7 @@ import {
   ContentCopy,
   DeleteOutline,
   Edit,
+  History,
   RestoreFromTrash,
 } from "@mui/icons-material";
 import {
@@ -37,11 +38,19 @@ type Props = {
   onEdit: (product: IAdminProduct) => void;
   onDuplicate: (product: IAdminProduct) => void;
   onDelete: (product: IAdminProduct) => void;
+  onHistory: (product: IAdminProduct) => void;
   onRestore: (product: IAdminProduct) => void;
 };
 
 // Phones show the price below the name instead
 const fromTablet = { display: { xs: "none", md: "table-cell" } };
+
+// As many buttons next to each other as there is room for, with all columns in sight
+const actionGrid = {
+  display: "inline-grid",
+  gridTemplateColumns: { xs: "auto", sm: "repeat(2, auto)" },
+  "@media (min-width: 1320px)": { gridTemplateColumns: "repeat(4, auto)" },
+};
 
 export default function ProductTable({
   products,
@@ -52,6 +61,7 @@ export default function ProductTable({
   onEdit,
   onDuplicate,
   onDelete,
+  onHistory,
   onRestore,
 }: Props) {
   const pageIds = products.map((x) => x.id);
@@ -204,11 +214,7 @@ export default function ProductTable({
                     <StockEditor product={product} />
                   )}
                 </TableCell>
-                <TableCell
-                  align="right"
-                  // Phones show the buttons below each other
-                  sx={{ whiteSpace: { sm: "nowrap" } }}
-                >
+                <TableCell align="right">
                   {isDeleted ? (
                     <Button
                       color="inherit"
@@ -219,13 +225,21 @@ export default function ProductTable({
                       Restore
                     </Button>
                   ) : (
-                    <>
+                    <Box sx={actionGrid}>
                       <Tooltip title="Edit">
                         <IconButton
                           aria-label={`Edit ${name}`}
                           onClick={() => onEdit(product)}
                         >
                           <Edit />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Stock history">
+                        <IconButton
+                          aria-label={`Stock history of ${name}`}
+                          onClick={() => onHistory(product)}
+                        >
+                          <History />
                         </IconButton>
                       </Tooltip>
                       <Tooltip title="Duplicate">
@@ -244,7 +258,7 @@ export default function ProductTable({
                           <DeleteOutline />
                         </IconButton>
                       </Tooltip>
-                    </>
+                    </Box>
                   )}
                 </TableCell>
               </TableRow>

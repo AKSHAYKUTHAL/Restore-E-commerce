@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261219053841_AddOrderFulfilment";
+    public override string LastMigrationId => "20261220132004_AddStockControl";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -224,6 +224,9 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Property<bool>("IsDeleted")
                     .HasColumnType("bit");
 
+                b.Property<int?>("LowStockLevel")
+                    .HasColumnType("int");
+
                 b.Property<string>("Name")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
@@ -254,6 +257,45 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Products");
+            });
+
+        modelBuilder.Entity("API.Entities.StockChange", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("Change")
+                    .HasColumnType("int");
+
+                b.Property<string>("ChangedBy")
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
+                b.Property<DateTime>("Date")
+                    .HasColumnType("datetime2");
+
+                b.Property<int?>("OrderId")
+                    .HasColumnType("int");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Reason")
+                    .HasColumnType("int");
+
+                b.Property<int>("StockAfter")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderId");
+
+                b.HasIndex("ProductId");
+
+                b.ToTable("StockChanges");
             });
 
         modelBuilder.Entity("API.Entities.User", b =>
@@ -641,6 +683,23 @@ partial class StoreContextModelSnapshot : ModelSnapshot
 
                 b.Navigation("ItemOrdered")
                     .IsRequired();
+            });
+
+        modelBuilder.Entity("API.Entities.StockChange", b =>
+            {
+                b.HasOne("API.Entities.OrderAggregate.Order", "Order")
+                    .WithMany()
+                    .HasForeignKey("OrderId");
+
+                b.HasOne("API.Entities.Product", "Product")
+                    .WithMany()
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Order");
+
+                b.Navigation("Product");
             });
 
         modelBuilder.Entity("API.Entities.User", b =>

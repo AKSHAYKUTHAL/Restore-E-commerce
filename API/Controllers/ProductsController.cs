@@ -107,6 +107,7 @@ namespace API.Controllers
             }
 
             context.Products.Add(product);
+            context.RecordStockChange(product, StockReason.NewProduct, User.GetUsername());
 
             var result = await context.SaveChangesAsync() > 0;
 
@@ -156,6 +157,12 @@ namespace API.Controllers
                 product.PublicId = imageResult.PublicId;
             }
 
+            context.RecordStockChange(
+                product,
+                updateProductDto.StockReason ?? StockReason.Changed,
+                User.GetUsername()
+            );
+
             try
             {
                 await context.SaveChangesAsync();
@@ -186,7 +193,7 @@ namespace API.Controllers
         [Authorize(Roles = "Admin")]
         [HttpPut("bulk")]
         public async Task<ActionResult> UpdateProducts(List<ProductChangeDto> changes) =>
-            await bulkProducts.Save(changes) is { } error ? BadRequest(error) : NoContent();
+            await bulkProducts.Save(changes, User.GetUsername()) is { } error ? BadRequest(error) : NoContent();
 
         [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}/stock")]
@@ -194,11 +201,18 @@ namespace API.Controllers
             ChangeProduct(
                 id,
                 product =>
+                {
                     product.QuantityInStock = ProductExtensions.ApplyStockChange(
                         product.QuantityInStock,
                         stockDto.QuantityInStock,
                         stockDto.LoadedQuantity
-                    )
+                    );
+                    context.RecordStockChange(
+                        product,
+                        stockDto.StockReason ?? StockReason.Changed,
+                        User.GetUsername()
+                    );
+                }
             );
 
         [Authorize(Roles = "Admin")]

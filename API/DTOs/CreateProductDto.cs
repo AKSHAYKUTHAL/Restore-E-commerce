@@ -39,4 +39,7 @@ public class CreateProductDto
     [Required]
     [Range(0, 200)]
     public int QuantityInStock { get; set; }
+
+    [LowStockLevelRange]
+    public int? LowStockLevel { get; set; }
 }

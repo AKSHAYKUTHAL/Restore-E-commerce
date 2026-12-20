@@ -12,7 +12,7 @@ public class BulkProductsService(StoreContext context)
     private const int MaxAttempts = 3;
 
     /// <returns>What is wrong, or null when everything is saved.</returns>
-    public async Task<string?> Save(List<ProductChangeDto> changes)
+    public async Task<string?> Save(List<ProductChangeDto> changes, string changedBy)
     {
         if (changes.DistinctBy(x => x.Id).Count() != changes.Count)
             return "A product is in the list twice. Nothing was changed";
@@ -21,7 +21,7 @@ public class BulkProductsService(StoreContext context)
         {
             try
             {
-                return await TrySave(changes);
+                return await TrySave(changes, changedBy);
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -34,7 +34,7 @@ public class BulkProductsService(StoreContext context)
             + "please try again";
     }
 
-    private async Task<string?> TrySave(List<ProductChangeDto> changes)
+    private async Task<string?> TrySave(List<ProductChangeDto> changes, string changedBy)
     {
         var ids = changes.Select(x => x.Id).ToList();
         var products = await context.Products.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
@@ -58,7 +58,15 @@ public class BulkProductsService(StoreContext context)
         var types = new KnownNames(existing.Select(x => x.Type));
 
         foreach (var change in changes)
-            Apply(change, products[change.Id], brands, types);
+        {
+            var product = products[change.Id];
+            Apply(change, product, brands, types);
+            context.RecordStockChange(
+                product,
+                change.StockReason ?? StockReason.Changed,
+                changedBy
+            );
+        }
 
         await context.SaveChangesAsync();
 
@@ -76,6 +84,9 @@ public class BulkProductsService(StoreContext context)
         product.Description = change.Description?.Trim() ?? product.Description;
         product.Price = change.Price ?? product.Price;
         product.CostPrice = change.RemoveCostPrice ? null : change.CostPrice ?? product.CostPrice;
+        product.LowStockLevel = change.RemoveLowStockLevel
+            ? null
+            : change.LowStockLevel ?? product.LowStockLevel;
         product.IsDeleted = change.IsDeleted ?? product.IsDeleted;
 
         if (change.Brand != null)

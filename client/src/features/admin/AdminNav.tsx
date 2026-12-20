@@ -1,4 +1,5 @@
 import {
+  AddShoppingCart,
   GroupOutlined,
   InsertChartOutlined,
   Inventory2Outlined,
@@ -80,6 +81,14 @@ export default function AdminNav({ onNavigate }: Props) {
           search: "",
           count: soldOut,
           countLabel: `${soldOut} out of stock`,
+        },
+        {
+          label: "Reorder",
+          to: "/admin/reorder",
+          icon: AddShoppingCart,
+          search: "",
+          count: 0,
+          countLabel: "",
         },
       ],
     },

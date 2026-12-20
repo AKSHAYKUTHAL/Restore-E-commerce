@@ -27,7 +27,7 @@ export default function AppTextInput<T extends FieldValues, Output>(
       value={field.value ?? ""}
       variant="outlined"
       error={!!fieldState.error}
-      helperText={fieldState.error?.message}
+      helperText={fieldState.error?.message ?? props.helperText}
     />
   );
 }

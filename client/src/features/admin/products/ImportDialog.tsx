@@ -13,12 +13,15 @@ import {
 } from "@mui/material";
 import { format } from "date-fns";
 import { useMemo, useRef, useState, type ChangeEvent } from "react";
+import type { AdminStockReason } from "../../../app/models/admin";
 import LoadError from "../../../app/shared/components/LoadError";
 import { decodeText, parseCsv } from "../../../lib/csv";
 import { countProducts, describeSaved } from "../../../lib/productChanges";
 import { reviewSheet } from "../../../lib/productSheet";
+import { withReason } from "../../../lib/stockReasons";
 import { useFetchAllProductsQuery } from "../adminApi";
 import { allProducts, deletedProducts } from "./allProducts";
+import ReasonSelect from "./ReasonSelect";
 import ReviewList from "./ReviewList";
 import { useSaveChanges } from "./useSaveChanges";
 
@@ -61,6 +64,7 @@ async function readFile(file: File): Promise<ChosenFile> {
 
 export default function ImportDialog({ onClose }: Props) {
   const [file, setFile] = useState<ChosenFile>();
+  const [reason, setReason] = useState<AdminStockReason>("Import");
   const input = useRef<HTMLInputElement>(null);
   const available = useFetchAllProductsQuery(allProducts, always);
   const deleted = useFetchAllProductsQuery(deletedProducts, always);
@@ -96,7 +100,11 @@ export default function ImportDialog({ onClose }: Props) {
   };
 
   const handleSave = async () => {
-    if (await save(changes, describeSaved(changes.length))) onClose();
+    const isSaved = await save(
+      withReason(changes, reason),
+      describeSaved(changes.length),
+    );
+    if (isSaved) onClose();
   };
 
   const renderSummary = () => {
@@ -171,6 +179,15 @@ export default function ImportDialog({ onClose }: Props) {
         {renderSummary()}
         {(wrongRows > 0 || changes.length > 0) && (
           <ReviewList reviews={reviews} />
+        )}
+        {canSave && changes.some((x) => x.quantityInStock !== undefined) && (
+          <ReasonSelect
+            fullWidth
+            fallback="Import"
+            value={reason}
+            onReasonChange={setReason}
+            sx={{ mt: 2.5 }}
+          />
         )}
       </>
     );

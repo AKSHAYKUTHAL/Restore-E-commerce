@@ -17,6 +17,10 @@ public class Product
     public required string Type { get; set; }
     public required string Brand { get; set; }
     public int QuantityInStock { get; set; }
+
+    // At or below this, admins are told to order more. Null means the usual level
+    [JsonIgnore]
+    public int? LowStockLevel { get; set; }
     public string? PublicId { get; set; }
 
     // Deleted products are hidden, not erased: carts and past orders still refer to them

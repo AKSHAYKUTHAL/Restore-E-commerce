@@ -13,7 +13,10 @@ import { useEffect, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useBlocker } from "react-router-dom";
 import { toast } from "react-toastify";
-import type { IAdminProduct } from "../../../app/models/admin";
+import type {
+  AdminStockReason,
+  IAdminProduct,
+} from "../../../app/models/admin";
 import AppComboInput from "../../../app/shared/components/AppComboInput";
 import AppDropzone from "../../../app/shared/components/AppDropzone";
 import AppTextInput from "../../../app/shared/components/AppTextInput";
@@ -23,12 +26,13 @@ import {
   type ProductInput,
   type ProductOutput,
 } from "../../../lib/schemas/productSchema";
-import { describeSave } from "../../../lib/stock";
+import { describeSave, LOW_STOCK } from "../../../lib/stock";
 import { handleApiError, toDollars } from "../../../lib/util";
 import { useFetchFiltersQuery } from "../../catalog/catalogApi";
 import { useCreateProductMutation, useUpdateProductMutation } from "../adminApi";
 import ProductPreview from "./ProductPreview";
 import ProfitHint from "./ProfitHint";
+import ReasonSelect from "./ReasonSelect";
 
 type Props = {
   // Without a product, the form adds a new one
@@ -55,6 +59,7 @@ const getDefaults = (
   type: product?.type ?? "",
   brand: product?.brand ?? "",
   quantityInStock: isCopy ? "0" : (product?.quantityInStock.toString() ?? ""),
+  lowStockLevel: product?.lowStockLevel?.toString() ?? "",
   pictureUrl: product?.pictureUrl ?? "",
   file: null,
 });
@@ -88,6 +93,9 @@ export default function ProductForm({
   });
   const values = { ...defaultValues, ...useWatch({ control }) };
   const isEdit = !!product && !isCopy;
+  const [stockReason, setStockReason] = useState<AdminStockReason>("Changed");
+  const isStockChanged =
+    isEdit && values.quantityInStock !== defaultValues.quantityInStock;
   const photo = usePhotoUrl(values.file) ?? values.pictureUrl;
 
   const { data: filters } = useFetchFiltersQuery();
@@ -116,6 +124,7 @@ export default function ProductForm({
     formData.append("type", data.type);
     formData.append("brand", data.brand);
     formData.append("quantityInStock", data.quantityInStock.toString());
+    formData.append("lowStockLevel", data.lowStockLevel?.toString() ?? "");
     if (data.file) formData.append("file", data.file);
 
     try {
@@ -123,6 +132,7 @@ export default function ProductForm({
         formData.append("id", product.id.toString());
         // Lets the API apply the change to the current stock, not to this older number
         formData.append("loadedQuantity", defaultValues.quantityInStock);
+        formData.append("stockReason", stockReason);
         const { quantityInStock } = await updateProduct(formData).unwrap();
         toast.success(
           describeSave(data.name, data.quantityInStock, quantityInStock),
@@ -144,6 +154,7 @@ export default function ProductForm({
         "name",
         "price",
         "quantityInStock",
+        "lowStockLevel",
         "type",
       ]);
     }
@@ -261,6 +272,24 @@ export default function ProductForm({
                   type="number"
                 />
               </Grid2>
+              <Grid2 size={{ xs: 12, sm: 6 }}>
+                <AppTextInput
+                  control={control}
+                  name="lowStockLevel"
+                  label="Low-stock level (optional)"
+                  type="number"
+                  helperText={`Reorder when this many are left. Empty means ${LOW_STOCK}.`}
+                />
+              </Grid2>
+              {isStockChanged && (
+                <Grid2 size={12}>
+                  <ReasonSelect
+                    fullWidth
+                    value={stockReason}
+                    onReasonChange={setStockReason}
+                  />
+                </Grid2>
+              )}
             </Grid2>
           </Grid2>
           <Grid2 size={{ xs: 12, md: 4.5 }}>

@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using API.Entities;
 
 namespace API.DTOs;
 
@@ -41,6 +42,15 @@ public class ProductChangeDto
 
     // The stock the admin saw, so items sold since then stay subtracted
     public int? LoadedQuantity { get; set; }
+
+    [AdminStockReason]
+    public StockReason? StockReason { get; set; }
+
+    [LowStockLevelRange]
+    public int? LowStockLevel { get; set; }
+
+    // Null already means no change
+    public bool RemoveLowStockLevel { get; set; }
 
     public bool? IsDeleted { get; set; }
 }

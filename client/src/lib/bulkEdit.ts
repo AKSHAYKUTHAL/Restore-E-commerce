@@ -8,13 +8,15 @@ export type AmountAction =
   | "upPercent"
   | "downPercent"
   | "up"
-  | "down";
+  | "down"
+  | "clear";
 type AmountEdit = { action: AmountAction; amount: string };
 
 export type BulkEdit = {
   price: AmountEdit;
   costPrice: AmountEdit;
   stock: AmountEdit;
+  lowStockLevel: AmountEdit;
   brand: string;
   type: string;
 };
@@ -23,9 +25,13 @@ export const noEdit: BulkEdit = {
   price: { action: "keep", amount: "" },
   costPrice: { action: "keep", amount: "" },
   stock: { action: "keep", amount: "" },
+  lowStockLevel: { action: "keep", amount: "" },
   brand: "",
   type: "",
 };
+
+export const needsAmount = (action: AmountAction) =>
+  action !== "keep" && action !== "clear";
 
 /** What is wrong with a typed amount. Nothing typed yet isn't wrong. */
 export function checkAmount(
@@ -33,7 +39,7 @@ export function checkAmount(
   wholeNumber = false,
 ) {
   const text = amount.trim();
-  if (action === "keep" || text === "") return undefined;
+  if (!needsAmount(action) || text === "") return undefined;
 
   if (wholeNumber)
     return /^\d+$/.test(text) ? undefined : "Must be a whole number";
@@ -47,7 +53,7 @@ export function checkAmount(
 }
 
 const isReady = (edit: AmountEdit, wholeNumber = false) =>
-  edit.action !== "keep" &&
+  needsAmount(edit.action) &&
   edit.amount.trim() !== "" &&
   !checkAmount(edit, wholeNumber);
 
@@ -64,6 +70,7 @@ function changeMoney(cents: number | null, edit: AmountEdit) {
     up: cents + amount * 100,
     down: cents - amount * 100,
     keep: cents,
+    clear: cents,
   }[edit.action];
   // The extra step removes tiny errors, such as 1.1 times 15 being 16.500000000000002
   return toDollars(Math.round(Number(next.toFixed(6))));
@@ -77,6 +84,11 @@ function changeStock(loaded: number, edit: AmountEdit) {
   return { wanted: String(wanted), loaded };
 }
 
+function changeLevel(edit: AmountEdit) {
+  if (edit.action === "clear") return "";
+  return isReady(edit, true) ? edit.amount : undefined;
+}
+
 /** The values this edit gives one product. */
 export function applyEdit(product: IAdminProduct, edit: BulkEdit): WantedValues {
   return {
@@ -85,5 +97,6 @@ export function applyEdit(product: IAdminProduct, edit: BulkEdit): WantedValues 
     price: changeMoney(product.price, edit.price),
     costPrice: changeMoney(product.costPrice, edit.costPrice),
     stock: changeStock(product.quantityInStock, edit.stock),
+    lowStockLevel: changeLevel(edit.lowStockLevel),
   };
 }

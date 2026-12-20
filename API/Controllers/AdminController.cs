@@ -85,6 +85,36 @@ public class AdminController(
             .ProjectToAdminDto()
             .ToListAsync();
 
+    [HttpGet("products/{id:int}/stock-history")]
+    public async Task<ActionResult<StockHistoryDto>> GetStockHistory(
+        int id,
+        [FromQuery] PaginationParams pages
+    )
+    {
+        var page = await PagedList<StockChangeDto>.ToPagedList(
+            context
+                .StockChanges.Where(x => x.ProductId == id)
+                .OrderByDescending(x => x.Id)
+                .Select(x => new StockChangeDto(
+                    x.Id,
+                    x.Date,
+                    x.Change,
+                    x.StockAfter,
+                    x.Reason,
+                    x.OrderId,
+                    x.ChangedBy
+                )),
+            pages.PageNumber,
+            pages.PageSize
+        );
+
+        return new StockHistoryDto(page, page.Metadata);
+    }
+
+    [HttpGet("reorder")]
+    public async Task<ActionResult<ReorderListDto>> GetReorderList() =>
+        await analytics.GetReorderList();
+
     [HttpGet("orders")]
     public async Task<ActionResult<AdminOrdersDto>> GetOrders(
         [FromQuery] AdminOrderParams orderParams
@@ -166,11 +196,12 @@ public class AdminController(
             return BadRequest("The refund didn't go through. Trying again is safe.");
         }
 
-        return ToResult(await orders.MarkRefunded(id, refund.ReturnStock));
+        return ToResult(await orders.MarkRefunded(id, refund.ReturnStock, User.GetUsername()));
     }
 
     [HttpPost("orders/{id:int}/return-stock")]
-    public async Task<ActionResult> ReturnStock(int id) => ToResult(await orders.ReturnStock(id));
+    public async Task<ActionResult> ReturnStock(int id) =>
+        ToResult(await orders.ReturnStock(id, User.GetUsername()));
 
     private ActionResult ToResult(string? error) => error == null ? NoContent() : BadRequest(error);
 }

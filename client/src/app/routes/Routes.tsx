@@ -22,6 +22,7 @@ import ProductSalesPage from "../../features/admin/analytics/ProductSalesPage";
 import AdminOrderPage from "../../features/admin/orders/AdminOrderPage";
 import AdminOrdersPage from "../../features/admin/orders/AdminOrdersPage";
 import ProductsPage from "../../features/admin/products/ProductsPage";
+import ReorderPage from "../../features/admin/reorder/ReorderPage";
 
 export const router = createBrowserRouter([
   {
@@ -49,6 +50,7 @@ export const router = createBrowserRouter([
               { path: "sales", element: <ProductSalesPage /> },
               { path: "customers", element: <CustomersPage /> },
               { path: "products", element: <ProductsPage /> },
+              { path: "reorder", element: <ReorderPage /> },
               { path: "orders", element: <AdminOrdersPage /> },
               { path: "orders/:id", element: <AdminOrderPage /> },
             ],

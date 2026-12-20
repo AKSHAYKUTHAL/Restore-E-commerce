@@ -7,6 +7,7 @@ import type {
   AdminOrders,
   AdminProductParams,
   AdminProducts,
+  AdminStockReason,
   Analytics,
   Attention,
   CustomerAnalytics,
@@ -14,6 +15,8 @@ import type {
   Period,
   ProductAnalytics,
   ProductChange,
+  ReorderList,
+  StockHistory,
 } from "../../app/models/admin";
 import type { IProduct } from "../../app/models/product";
 import { filterEmptyValues } from "../../lib/util";
@@ -84,6 +87,20 @@ export const adminApi = createApi({
       }),
       providesTags: ["Products"],
     }),
+    fetchStockHistory: builder.query<
+      StockHistory,
+      { id: number; pageNumber: number; pageSize: number }
+    >({
+      query: ({ id, ...params }) => ({
+        url: `admin/products/${id}/stock-history`,
+        params,
+      }),
+      providesTags: ["Products", "Orders"],
+    }),
+    fetchReorderList: builder.query<ReorderList, void>({
+      query: () => "admin/reorder",
+      providesTags: ["Products", "Orders"],
+    }),
     fetchAdminOrders: builder.query<AdminOrders, AdminOrderParams>({
       query: (params) => ({
         url: "admin/orders",
@@ -152,7 +169,12 @@ export const adminApi = createApi({
     }),
     updateStock: builder.mutation<
       { quantityInStock: number },
-      { id: number; quantityInStock: number; loadedQuantity: number }
+      {
+        id: number;
+        quantityInStock: number;
+        loadedQuantity: number;
+        stockReason: AdminStockReason;
+      }
     >({
       query: ({ id, ...body }) => ({
         url: `products/${id}/stock`,
@@ -204,6 +226,8 @@ export const {
   useFetchAdminProductsQuery,
   useFetchAllProductsQuery,
   useLazyFetchAllProductsQuery,
+  useFetchStockHistoryQuery,
+  useFetchReorderListQuery,
   useFetchAdminOrdersQuery,
   useFetchAdminOrderQuery,
   useShipOrderMutation,

@@ -1,10 +1,12 @@
 import type { IAdminProduct, ProductChange } from "../app/models/admin";
 import {
   costPriceField,
+  lowStockLevelField,
   priceField,
   productSchema,
   quantityField,
 } from "./schemas/productSchema";
+import { LOW_STOCK } from "./stock";
 import { currencyFormat, toDollars } from "./util";
 
 /** New values as people type them. Whatever is left out stays as it is. */
@@ -17,6 +19,8 @@ export type WantedValues = {
   costPrice?: string;
   // Loaded is the stock that the new amount was based on
   stock?: { wanted: string; loaded: number };
+  // Empty means the usual level
+  lowStockLevel?: string;
 };
 
 export type ReviewLine = {
@@ -49,6 +53,9 @@ const groupFields = [
 const tidy = (text: string) => text.replaceAll("\r\n", "\n").trim();
 const showCost = (cents: number | null) =>
   cents === null ? "Not set" : currencyFormat(cents);
+
+const showLevel = (level: number | null) =>
+  level === null ? `the usual ${LOW_STOCK}` : String(level);
 
 /** "angular" becomes the existing "Angular", as the API does too. */
 export function createNameFinder(products: IAdminProduct[]) {
@@ -156,6 +163,20 @@ export function reviewProduct(
           current === loaded
             ? undefined
             : `your change of ${result.data > loaded ? "+" : ""}${result.data - loaded} is applied to the current ${current}`,
+      });
+    }
+  }
+
+  if (wanted.lowStockLevel !== undefined) {
+    const result = lowStockLevelField.safeParse(wanted.lowStockLevel);
+    if (!result.success) errors.push(result.error.issues[0].message);
+    else if ((result.data ?? null) !== product.lowStockLevel) {
+      if (result.data === undefined) change.removeLowStockLevel = true;
+      else change.lowStockLevel = result.data;
+      lines.push({
+        label: "Low-stock level",
+        from: showLevel(product.lowStockLevel),
+        to: showLevel(result.data ?? null),
       });
     }
   }

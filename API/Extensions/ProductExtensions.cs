@@ -6,14 +6,22 @@ namespace API.Extensions;
 
 public static class ProductExtensions
 {
-    // At or below this, the shop shows "Only 5 left". The client has the same number
-    private const int LowStockLevel = 10;
+    // For products without their own level. At or below this, the shop shows "Only 5 left",
+    // whatever a product's own level is. The client has the same number
+    public const int UsualLowStockLevel = 10;
 
     public static IQueryable<Product> OutOfStock(this IQueryable<Product> query) =>
         query.Where(x => x.QuantityInStock <= 0);
 
     public static IQueryable<Product> LowStock(this IQueryable<Product> query) =>
-        query.Where(x => x.QuantityInStock > 0 && x.QuantityInStock <= LowStockLevel);
+        query.NeedsReorder().Where(x => x.QuantityInStock > 0);
+
+    // Low, or out of stock
+    public static IQueryable<Product> NeedsReorder(this IQueryable<Product> query) =>
+        query.Where(x =>
+            x.QuantityInStock <= 0
+            || x.QuantityInStock <= (x.LowStockLevel ?? UsualLowStockLevel)
+        );
 
     public static IQueryable<Product> WithoutCost(this IQueryable<Product> query) =>
         query.Where(x => x.CostPrice == null);
@@ -44,6 +52,7 @@ public static class ProductExtensions
             Type = x.Type,
             Brand = x.Brand,
             QuantityInStock = x.QuantityInStock,
+            LowStockLevel = x.LowStockLevel,
             IsDeleted = x.IsDeleted,
         });
 

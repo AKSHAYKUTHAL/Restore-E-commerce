@@ -47,6 +47,15 @@ export const productSchema = z
         .min(0, "Quantity can't be below 0")
         .max(200, "Quantity can't be above 200"),
     ),
+    // Without one, the usual level counts
+    lowStockLevel: typedNumber.pipe(
+      z
+        .number({ error: "Low-stock level must be a number" })
+        .int("Low-stock level must be a whole number")
+        .min(0, "Low-stock level can't be below 0")
+        .max(199, "Low-stock level can't be above 199")
+        .optional(),
+    ),
     pictureUrl: z.string(),
     file: z.instanceof(File).nullable(),
   })
@@ -62,6 +71,7 @@ export const {
   price: priceField,
   costPrice: costPriceField,
   quantityInStock: quantityField,
+  lowStockLevel: lowStockLevelField,
 } = productSchema.shape;
 
 export type ProductInput = z.input<typeof productSchema>;

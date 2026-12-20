@@ -14,10 +14,12 @@ import {
   type Theme,
 } from "@mui/material";
 import { useState } from "react";
+import type { AdminStockReason } from "../../../app/models/admin";
 import LoadError from "../../../app/shared/components/LoadError";
 import {
   applyEdit,
   checkAmount,
+  needsAmount,
   noEdit,
   type AmountAction,
   type BulkEdit,
@@ -28,9 +30,12 @@ import {
   describeSaved,
   reviewProduct,
 } from "../../../lib/productChanges";
+import { LOW_STOCK } from "../../../lib/stock";
+import { withReason } from "../../../lib/stockReasons";
 import { useFetchFiltersQuery } from "../../catalog/catalogApi";
 import { useFetchAllProductsQuery } from "../adminApi";
 import { allProducts } from "./allProducts";
+import ReasonSelect from "./ReasonSelect";
 import ReviewList from "./ReviewList";
 import { useSaveChanges } from "./useSaveChanges";
 
@@ -40,7 +45,7 @@ type Props = {
   onClose: () => void;
 };
 
-type AmountField = "price" | "costPrice" | "stock";
+type AmountField = "price" | "costPrice" | "stock" | "lowStockLevel";
 type ActionOption = { value: AmountAction; label: string };
 
 const moneyActions: ActionOption[] = [
@@ -59,6 +64,14 @@ const stockActions: ActionOption[] = [
   { value: "down", label: "Subtract" },
 ];
 
+const levelActions: ActionOption[] = [
+  { value: "keep", label: "Don't change" },
+  { value: "set", label: "Set to" },
+  { value: "clear", label: `Back to the usual ${LOW_STOCK}` },
+];
+
+const wholeNumbers: AmountField[] = ["stock", "lowStockLevel"];
+
 const amountFields: {
   key: AmountField;
   label: string;
@@ -67,10 +80,12 @@ const amountFields: {
   { key: "price", label: "Price", actions: moneyActions },
   { key: "costPrice", label: "Cost price", actions: moneyActions },
   { key: "stock", label: "Stock", actions: stockActions },
+  { key: "lowStockLevel", label: "Low-stock level", actions: levelActions },
 ];
 
 export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
   const [edit, setEdit] = useState<BulkEdit>(noEdit);
+  const [reason, setReason] = useState<AdminStockReason>("Changed");
   const { data, isFetching, isError, refetch } = useFetchAllProductsQuery(
     allProducts,
     { refetchOnMountOrArgChange: true },
@@ -80,7 +95,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
   const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
 
   const checkField = (key: AmountField) =>
-    checkAmount(edit[key], key === "stock");
+    checkAmount(edit[key], wholeNumbers.includes(key));
 
   const products = data?.filter((x) => ids.includes(x.id)) ?? [];
   const findName = createNameFinder(data ?? []);
@@ -99,7 +114,11 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
     : products.filter((x) => x.costPrice === null).length;
 
   const handleSave = async () => {
-    if (await save(changes, describeSaved(changes.length))) onSaved();
+    const isSaved = await save(
+      withReason(changes, reason),
+      describeSaved(changes.length),
+    );
+    if (isSaved) onSaved();
   };
 
   const renderAmount = ({ key, label, actions }: (typeof amountFields)[0]) => {
@@ -135,7 +154,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
         <TextField
           label="Amount"
           value={amount}
-          disabled={action === "keep"}
+          disabled={!needsAmount(action)}
           onChange={(e) =>
             setEdit({ ...edit, [key]: { action, amount: e.target.value } })
           }
@@ -144,7 +163,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
           slotProps={{
             htmlInput: {
               "aria-label": `${label} amount`,
-              inputMode: key === "stock" ? "numeric" : "decimal",
+              inputMode: wholeNumbers.includes(key) ? "numeric" : "decimal",
             },
           }}
           sx={{ flex: "1 1 0" }}
@@ -244,7 +263,14 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
       </DialogTitle>
       <DialogContent>
         <Box sx={{ display: "grid", gap: 2, pt: 1, mb: 3 }}>
-          {amountFields.map(renderAmount)}
+          {amountFields.slice(0, 3).map(renderAmount)}
+          {edit.stock.action !== "keep" && (
+            <ReasonSelect
+              value={reason}
+              onReasonChange={setReason}
+            />
+          )}
+          {amountFields.slice(3).map(renderAmount)}
           <Box sx={{ display: "flex", gap: 1.5 }}>
             {renderName("brand", "Brand", filters?.brands)}
             {renderName("type", "Type", filters?.types)}

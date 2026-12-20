@@ -3,10 +3,12 @@ import { getStockStatus } from "../../../lib/stock";
 
 type Props = {
   stock: number;
+  // Null means the usual level
+  lowLevel?: number | null;
 };
 
-export default function StockLabel({ stock }: Props) {
-  const { label, color } = getStockStatus(stock);
+export default function StockLabel({ stock, lowLevel }: Props) {
+  const { label, color } = getStockStatus(stock, lowLevel ?? undefined);
 
   return (
     <Box

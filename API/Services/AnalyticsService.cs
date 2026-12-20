@@ -21,6 +21,9 @@ public class AnalyticsService(StoreContext context)
     private const int ForecastDays = 30;
     private const int MinSoldForForecast = 3;
 
+    // The most that can be entered as the stock of a product
+    private const int MaxStock = 200;
+
     private record SoldItem(
         int ProductId,
         string Name,
@@ -271,6 +274,50 @@ public class AnalyticsService(StoreContext context)
                     .ThenByDescending(x => x.Orders)
                     .ThenBy(x => x.Email)
                     .Take(TopCustomerCount),
+            ]
+        );
+    }
+
+    /// <summary>What is low or out of stock, with a suggestion of how many to order.</summary>
+    public async Task<ReorderListDto> GetReorderList()
+    {
+        var products = await context
+            .Products.AsNoTracking()
+            .NotDeleted()
+            .NeedsReorder()
+            .ProjectToAdminDto()
+            .ToListAsync();
+        var recentlySold = await GetQuantitiesSince(DateTime.UtcNow.AddDays(-ForecastDays));
+
+        return new ReorderListDto(
+            ForecastDays,
+            [
+                .. products
+                    .Select(x =>
+                    {
+                        var level = x.LowStockLevel ?? ProductExtensions.UsualLowStockLevel;
+                        var sold = recentlySold.GetValueOrDefault(x.Id);
+                        // At least one above the level, or it would still be low
+                        var wanted = Math.Min(level + Math.Max(sold, 1), MaxStock);
+
+                        return new ReorderProductDto(
+                            x.Id,
+                            x.Name,
+                            x.PictureUrl,
+                            x.Brand,
+                            x.Type,
+                            x.QuantityInStock,
+                            level,
+                            sold,
+                            wanted - x.QuantityInStock,
+                            x.CostPrice
+                        );
+                    })
+                    // Missing sales first: out of stock, and then what sells most
+                    .OrderBy(x => x.QuantityInStock > 0)
+                    .ThenByDescending(x => x.RecentlySold)
+                    .ThenBy(x => x.Name)
+                    .ThenBy(x => x.ProductId),
             ]
         );
     }

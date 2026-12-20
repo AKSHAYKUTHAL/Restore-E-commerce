@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using API.Entities;
 using API.RequestHelpers;
 
 namespace API.DTOs;
@@ -15,6 +16,9 @@ public class AdminProductDto
     public required string Type { get; set; }
     public required string Brand { get; set; }
     public int QuantityInStock { get; set; }
+
+    // Null means the usual level
+    public int? LowStockLevel { get; set; }
     public bool IsDeleted { get; set; }
 }
 
@@ -62,4 +66,7 @@ public class UpdateStockDto
 
     // The stock shown to the admin when they started typing
     public int LoadedQuantity { get; set; }
+
+    [AdminStockReason]
+    public StockReason? StockReason { get; set; }
 }

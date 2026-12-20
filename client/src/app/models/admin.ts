@@ -4,6 +4,8 @@ import type { IProduct } from "./product";
 
 export interface IAdminProduct extends IProduct {
   costPrice: number | null;
+  // Null means the usual level
+  lowStockLevel: number | null;
   isDeleted: boolean;
 }
 
@@ -38,8 +40,53 @@ export type ProductChange = {
   quantityInStock?: number;
   // The stock that the new amount was based on
   loadedQuantity?: number;
+  stockReason?: AdminStockReason;
+  lowStockLevel?: number;
+  removeLowStockLevel?: boolean;
   isDeleted?: boolean;
 };
+
+export type AdminStockReason =
+  | "Changed"
+  | "Delivery"
+  | "Damaged"
+  | "Lost"
+  | "Counted"
+  | "Import";
+
+export type StockChange = {
+  id: number;
+  date: string;
+  change: number;
+  stockAfter: number;
+  reason:
+    | AdminStockReason
+    | "NewProduct"
+    | "Order"
+    | "OrderNotPaid"
+    | "OrderRefunded";
+  orderId: number | null;
+  // Null when a customer or Stripe caused it
+  changedBy: string | null;
+};
+
+export type StockHistory = { items: StockChange[]; pagination: Pagination };
+
+export type ReorderProduct = {
+  productId: number;
+  name: string;
+  pictureUrl: string;
+  brand: string;
+  type: string;
+  quantityInStock: number;
+  lowStockLevel: number;
+  recentlySold: number;
+  toOrder: number;
+  costPrice: number | null;
+};
+
+// Days is the period that the sales and the suggestions are about
+export type ReorderList = { days: number; products: ReorderProduct[] };
 
 export type AdminOrderParams = {
   searchTerm: string;

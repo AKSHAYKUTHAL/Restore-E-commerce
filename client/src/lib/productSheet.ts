@@ -3,6 +3,7 @@ import { createNameFinder, reviewProduct, type Review } from "./productChanges";
 import { toDollars } from "./util";
 
 const EXPORTED_STOCK = "Stock when exported";
+const LOW_LEVEL = "Low-stock level";
 
 const columns: { title: string; get: (product: IAdminProduct) => string }[] = [
   { title: "ID", get: (x) => String(x.id) },
@@ -13,6 +14,7 @@ const columns: { title: string; get: (product: IAdminProduct) => string }[] = [
   { title: "Cost price", get: (x) => toDollars(x.costPrice) },
   { title: "Stock", get: (x) => String(x.quantityInStock) },
   { title: EXPORTED_STOCK, get: (x) => String(x.quantityInStock) },
+  { title: LOW_LEVEL, get: (x) => x.lowStockLevel?.toString() ?? "" },
   { title: "Description", get: (x) => x.description },
 ];
 
@@ -105,6 +107,7 @@ export function reviewSheet(
           stock === undefined
             ? undefined
             : { wanted: stock, loaded: Number(exportedStock) },
+        lowStockLevel: get(LOW_LEVEL),
       },
       findName,
     );

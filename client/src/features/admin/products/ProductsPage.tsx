@@ -25,6 +25,7 @@ import ImportDialog from "./ImportDialog";
 import ProductPanel from "./ProductPanel";
 import ProductTable from "./ProductTable";
 import SelectionBar from "./SelectionBar";
+import StockHistoryPanel from "./StockHistoryPanel";
 import { useProductRemoval } from "./useProductRemoval";
 import { useSaveChanges } from "./useSaveChanges";
 
@@ -71,6 +72,10 @@ export default function ProductsPage() {
     open: boolean;
     product?: IAdminProduct;
     isCopy?: boolean;
+  }>({ open: false });
+  const [history, setHistory] = useState<{
+    open: boolean;
+    product?: IAdminProduct;
   }>({ open: false });
   const [deletion, setDeletion] = useState<{
     open: boolean;
@@ -188,6 +193,7 @@ export default function ProductsPage() {
               setPanel({ open: true, product, isCopy: true })
             }
             onDelete={(product) => setDeletion({ open: true, product })}
+            onHistory={(product) => setHistory({ open: true, product })}
             onRestore={restore}
           />
         <Box sx={{ display: "flow-root", px: { xs: 2, sm: 3 } }}>
@@ -287,6 +293,11 @@ export default function ProductsPage() {
         product={panel.product}
         isCopy={panel.isCopy}
         onClose={() => setPanel((current) => ({ ...current, open: false }))}
+      />
+      <StockHistoryPanel
+        open={history.open}
+        product={history.product}
+        onClose={() => setHistory((current) => ({ ...current, open: false }))}
       />
       <ConfirmDialog
         open={deletion.open}

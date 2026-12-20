@@ -1,6 +1,6 @@
 import type { Item } from "../app/models/cart";
 
-const LOW_STOCK = 10;
+export const LOW_STOCK = 10;
 
 /** Cart items that ask for more than is left, for example after someone else bought some. */
 export const getShortItems = (items: Item[] = []) =>
@@ -23,10 +23,13 @@ export function describeShortage({ name, quantityInStock, isDeleted }: Item) {
     : `We only have ${quantityInStock} of ${name}.`;
 }
 
-/** How much is left, with the theme colour that goes with it. */
-export function getStockStatus(stock: number) {
+/**
+ * How much is left, with the theme colour that goes with it. Admins can give a product its
+ * own level, which shoppers don't notice.
+ */
+export function getStockStatus(stock: number, lowLevel = LOW_STOCK) {
   if (stock <= 0) return { label: "Out of stock", color: "error" } as const;
-  if (stock <= LOW_STOCK)
+  if (stock <= lowLevel)
     return { label: `Only ${stock} left`, color: "warning" } as const;
   return { label: `${stock} in stock`, color: "success" } as const;
 }
