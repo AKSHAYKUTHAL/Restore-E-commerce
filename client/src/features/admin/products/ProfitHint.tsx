@@ -4,14 +4,21 @@ import { formatMoney } from "../../../lib/salesFormat";
 type Props = {
   // As typed, in dollars
   price: string;
+  salePrice: string;
   cost: string;
 };
 
-export default function ProfitHint({ price, cost }: Props) {
-  const priceInCents = Math.round(Number(price) * 100);
-  const costInCents = Math.round(Number(cost) * 100);
+const toCents = (text: string) => Math.round(Number(text) * 100);
 
-  if (!cost.trim() || !(costInCents >= 0) || !(priceInCents > 0))
+/** What each sale earns, at the normal price and at the sale price. */
+export default function ProfitHint({ price, salePrice, cost }: Props) {
+  const costInCents = toCents(cost);
+  const prices = [
+    { cents: toCents(price), when: "on each sale" },
+    { cents: toCents(salePrice), when: "at the sale price" },
+  ].filter((x) => x.cents > 0);
+
+  if (!cost.trim() || !(costInCents >= 0) || prices.length === 0)
     return (
       <Typography
         variant="body2"
@@ -21,26 +28,27 @@ export default function ProfitHint({ price, cost }: Props) {
       </Typography>
     );
 
-  const profit = priceInCents - costInCents;
+  return prices.map(({ cents, when }) => {
+    const profit = cents - costInCents;
 
-  if (profit < 0)
-    return (
+    return profit < 0 ? (
       <Typography
+        key={when}
         variant="body2"
         color="error"
         sx={{ fontWeight: 700 }}
       >
-        You lose {formatMoney(-profit)} on each sale.
+        You lose {formatMoney(-profit)} {when}.
+      </Typography>
+    ) : (
+      <Typography
+        key={when}
+        variant="body2"
+        color="text.secondary"
+      >
+        You make {formatMoney(profit)} {when}, {Math.round((profit / cents) * 100)}
+        % of the price.
       </Typography>
     );
-
-  return (
-    <Typography
-      variant="body2"
-      color="text.secondary"
-    >
-      You make {formatMoney(profit)} on each sale,{" "}
-      {Math.round((profit / priceInCents) * 100)}% of the price.
-    </Typography>
-  );
+  });
 }

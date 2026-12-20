@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { isPast, readMoment } from "../dates";
+import { MAX_PHOTOS } from "../merchandising";
 
 const toCents = (dollars: number) => Math.round(dollars * 100);
 
@@ -28,6 +30,17 @@ const newOrExisting = (name: string) =>
     .max(50, `${name} can be at most 50 characters`)
     .regex(/^[^,]*$/, `${name} can't contain a comma`);
 
+const moment = (name: string) =>
+  z.string().transform((text, context) => {
+    const date = readMoment(text);
+    if (date !== undefined) return date;
+    context.addIssue(`${name} must be a date`);
+    return z.NEVER;
+  });
+
+/** A saved photo, or a new one with the file to upload. */
+export type PhotoInput = { url: string; file?: File };
+
 /** The product form. People type dollars, and the result is in cents. */
 export const productSchema = z
   .object({
@@ -37,6 +50,9 @@ export const productSchema = z
       .trim()
       .min(10, "Description must be at least 10 characters"),
     price: typedNumber.pipe(dollars("Price", 1)),
+    salePrice: typedNumber.pipe(dollars("Sale price", 1).optional()),
+    saleStart: moment("The start"),
+    saleEnd: moment("The end"),
     costPrice: typedNumber.pipe(dollars("Cost price", 0).optional()),
     type: newOrExisting("Type"),
     brand: newOrExisting("Brand"),
@@ -56,19 +72,35 @@ export const productSchema = z
         .max(199, "Low-stock level can't be above 199")
         .optional(),
     ),
-    pictureUrl: z.string(),
-    file: z.instanceof(File).nullable(),
+    status: z.enum(["Live", "Draft", "Scheduled"]),
+    publishAt: moment("The date"),
+    // The first one is the main photo
+    photos: z
+      .array(z.custom<PhotoInput>())
+      .min(1, "Please add a photo")
+      .max(MAX_PHOTOS, `A product can have at most ${MAX_PHOTOS} photos`),
   })
-  .refine((data) => data.pictureUrl || data.file, {
-    message: "Please add a photo",
-    path: ["file"],
-    // Also while other fields have errors, so everything missing shows at once
-    when: () => true,
+  .superRefine((data, context) => {
+    const refuse = (path: string, message: string) =>
+      context.addIssue({ code: "custom", path: [path], message });
+
+    if (data.status === "Scheduled" && !data.publishAt)
+      refuse("publishAt", "Choose when it goes into the shop");
+
+    if (data.salePrice === undefined) return;
+
+    if (data.salePrice >= data.price)
+      refuse("salePrice", "Sale price must be below the price");
+    if (data.saleEnd && isPast(data.saleEnd))
+      refuse("saleEnd", "The end is already over");
+    else if (data.saleStart && data.saleEnd && data.saleEnd <= data.saleStart)
+      refuse("saleEnd", "The end must be after the start");
   });
 
 // The same rules for fields that are edited on their own
 export const {
   price: priceField,
+  salePrice: salePriceField,
   costPrice: costPriceField,
   quantityInStock: quantityField,
   lowStockLevel: lowStockLevelField,

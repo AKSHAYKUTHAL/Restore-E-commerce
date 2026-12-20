@@ -23,6 +23,7 @@ import { useFetchAllProductsQuery } from "../adminApi";
 import { allProducts, deletedProducts } from "./allProducts";
 import ReasonSelect from "./ReasonSelect";
 import ReviewList from "./ReviewList";
+import { useBrokenPhotos } from "./useBrokenPhotos";
 import { useSaveChanges } from "./useSaveChanges";
 
 type Props = {
@@ -84,11 +85,26 @@ export default function ImportDialog({ onClose }: Props) {
   const problem =
     file?.problem ??
     (result && "problem" in result ? result.problem : undefined);
-  const reviews = result && "reviews" in result ? result.reviews : [];
+  const readable = result && "reviews" in result ? result.reviews : [];
+  const { isChecking, broken } = useBrokenPhotos(
+    readable.flatMap((x) => x.change?.photos ?? []),
+  );
+  const reviews = readable.map((review) => {
+    const missing = review.change?.photos?.filter((x) => broken.includes(x));
+    return missing?.length
+      ? {
+          ...review,
+          errors: missing.map((x) => `This photo doesn't load: ${x}`),
+          change: undefined,
+        }
+      : review;
+  });
   const changes = reviews.flatMap((x) => x.change ?? []);
   const wrongRows = reviews.filter((x) => x.errors.length > 0).length;
   const unchanged = reviews.length - changes.length - wrongRows;
-  const canSave = changes.length > 0 && wrongRows === 0;
+  const added = changes.filter((x) => x.id === undefined).length;
+  const changed = changes.length - added;
+  const canSave = changes.length > 0 && wrongRows === 0 && !isChecking;
 
   const handleChoose = async (event: ChangeEvent<HTMLInputElement>) => {
     const chosen = event.target.files?.[0];
@@ -137,9 +153,14 @@ export default function ImportDialog({ onClose }: Props) {
 
     return (
       <Typography sx={{ mb: 1.5 }}>
-        {`${countProducts(changes.length)} will change${
-          unchanged > 0 ? `, and ${unchanged} will stay the same` : ""
-        }.`}
+        {[
+          added > 0 && `${countProducts(added)} will be added`,
+          changed > 0 && `${countProducts(changed)} will change`,
+          unchanged > 0 && `${countProducts(unchanged)} will stay the same`,
+        ]
+          .filter(Boolean)
+          .join(", ")}
+        .
       </Typography>
     );
   };
@@ -180,7 +201,7 @@ export default function ImportDialog({ onClose }: Props) {
         {(wrongRows > 0 || changes.length > 0) && (
           <ReviewList reviews={reviews} />
         )}
-        {canSave && changes.some((x) => x.quantityInStock !== undefined) && (
+        {canSave && changes.some((x) => x.id !== undefined && x.quantityInStock !== undefined) && (
           <ReasonSelect
             fullWidth
             fallback="Import"
@@ -212,8 +233,9 @@ export default function ImportDialog({ onClose }: Props) {
       <DialogContent>
         <DialogContentText sx={{ mb: 2 }}>
           Export your products, change the file in Excel, and choose it here.
-          You see every change before it is saved. Use each export once, and
-          make a new one for your next changes.
+          To add new products, add rows without an ID. You see every change
+          before it is saved. Use each export once, and make a new one for your
+          next changes.
         </DialogContentText>
         <Button
           variant="outlined"
@@ -262,7 +284,9 @@ export default function ImportDialog({ onClose }: Props) {
             ? "Saving…"
             : canSave
               ? `Save ${countProducts(changes.length)}`
-              : "Save"}
+              : isChecking
+                ? "Checking photos…"
+                : "Save"}
         </Button>
       </DialogActions>
     </Dialog>

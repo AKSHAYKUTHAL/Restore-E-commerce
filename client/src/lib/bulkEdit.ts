@@ -14,20 +14,28 @@ type AmountEdit = { action: AmountAction; amount: string };
 
 export type BulkEdit = {
   price: AmountEdit;
+  // Clear ends the sale
+  sale: AmountEdit & { start: string; end: string };
   costPrice: AmountEdit;
   stock: AmountEdit;
   lowStockLevel: AmountEdit;
   brand: string;
   type: string;
+  // Empty for no change
+  status: string;
+  publishAt: string;
 };
 
 export const noEdit: BulkEdit = {
   price: { action: "keep", amount: "" },
+  sale: { action: "keep", amount: "", start: "", end: "" },
   costPrice: { action: "keep", amount: "" },
   stock: { action: "keep", amount: "" },
   lowStockLevel: { action: "keep", amount: "" },
   brand: "",
   type: "",
+  status: "",
+  publishAt: "",
 };
 
 export const needsAmount = (action: AmountAction) =>
@@ -89,14 +97,31 @@ function changeLevel(edit: AmountEdit) {
   return isReady(edit, true) ? edit.amount : undefined;
 }
 
+/** Percentages are taken off the normal price, or off the new one when that changes too. */
+function changeSale(price: number, { start, end, ...edit }: BulkEdit["sale"]) {
+  if (edit.action === "clear") return { salePrice: "" };
+  const salePrice = changeMoney(price, edit);
+  return salePrice === undefined
+    ? {}
+    : { salePrice, saleStart: start, saleEnd: end };
+}
+
 /** The values this edit gives one product. */
 export function applyEdit(product: IAdminProduct, edit: BulkEdit): WantedValues {
+  const price = changeMoney(product.price, edit.price);
+
   return {
     brand: edit.brand.trim() || undefined,
     type: edit.type.trim() || undefined,
-    price: changeMoney(product.price, edit.price),
+    price,
+    ...changeSale(
+      price === undefined ? product.price : Math.round(Number(price) * 100),
+      edit.sale,
+    ),
     costPrice: changeMoney(product.costPrice, edit.costPrice),
     stock: changeStock(product.quantityInStock, edit.stock),
     lowStockLevel: changeLevel(edit.lowStockLevel),
+    status: edit.status || undefined,
+    publishAt: edit.status === "Scheduled" ? edit.publishAt : undefined,
   };
 }

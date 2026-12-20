@@ -34,7 +34,7 @@ public class CartController(
         if (product == null)
             return BadRequest("Problem adding item to the cart");
 
-        if (product.IsDeleted)
+        if (!product.IsInShop(DateTime.UtcNow))
             return BadRequest($"{product.Name} is no longer available");
 
         var cart = await context.Carts.GetCartWithItems(Request.Cookies["cartId"]);

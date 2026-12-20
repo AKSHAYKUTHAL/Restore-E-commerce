@@ -1,14 +1,14 @@
 import { Box, Button, Chip, Typography } from "@mui/material";
+import type { ProductFilters } from "../../app/models/product";
 import { useAppDispatch, useAppSelector } from "../../app/store/store";
-import { resetParams, setBrands, setTypes } from "./catalogSlice";
+import { resetParams, setBrands, setOnSale, setTypes } from "./catalogSlice";
 import Search from "./Search";
 
 type Props = {
-  filtersData: {
-    brands: string[];
-    types: string[];
-  };
+  filtersData: ProductFilters;
 };
+
+const ON_SALE = "On sale";
 
 type ChipGroupProps = {
   title: string;
@@ -68,15 +68,24 @@ function ChipGroup({ title, items, selected, onChange }: ChipGroupProps) {
 }
 
 export default function Filters({ filtersData }: Props) {
-  const { brands, types, searchTerm } = useAppSelector(
+  const { brands, types, onSale, searchTerm } = useAppSelector(
     (state) => state.catalog,
   );
   const dispatch = useAppDispatch();
-  const hasFilters = brands.length > 0 || types.length > 0 || !!searchTerm;
+  const hasFilters =
+    brands.length > 0 || types.length > 0 || onSale || !!searchTerm;
 
   return (
     <Box sx={{ display: "flex", flexDirection: "column", gap: 4 }}>
       <Search />
+      {(filtersData.hasSales || onSale) && (
+        <ChipGroup
+          title="Offers"
+          items={[ON_SALE]}
+          selected={onSale ? [ON_SALE] : []}
+          onChange={(items) => dispatch(setOnSale(items.length > 0))}
+        />
+      )}
       <ChipGroup
         title="Type"
         items={filtersData.types}

@@ -1,5 +1,12 @@
 import type { IAdminProduct } from "../app/models/admin";
-import { createNameFinder, reviewProduct, type Review } from "./productChanges";
+import { toDateCell } from "./dates";
+import {
+  createNameFinder,
+  reviewNewProduct,
+  reviewProduct,
+  type Review,
+  type WantedValues,
+} from "./productChanges";
 import { toDollars } from "./util";
 
 const EXPORTED_STOCK = "Stock when exported";
@@ -11,10 +18,19 @@ const columns: { title: string; get: (product: IAdminProduct) => string }[] = [
   { title: "Brand", get: (x) => x.brand },
   { title: "Type", get: (x) => x.type },
   { title: "Price", get: (x) => toDollars(x.price) },
+  { title: "Sale price", get: (x) => toDollars(x.salePrice) },
+  { title: "Sale starts", get: (x) => toDateCell(x.saleStart) },
+  { title: "Sale ends", get: (x) => toDateCell(x.saleEnd) },
   { title: "Cost price", get: (x) => toDollars(x.costPrice) },
   { title: "Stock", get: (x) => String(x.quantityInStock) },
   { title: EXPORTED_STOCK, get: (x) => String(x.quantityInStock) },
   { title: LOW_LEVEL, get: (x) => x.lowStockLevel?.toString() ?? "" },
+  { title: "Status", get: (x) => x.status },
+  { title: "Publish on", get: (x) => toDateCell(x.publishAt) },
+  {
+    title: "Photos",
+    get: (x) => [x.pictureUrl, ...x.morePhotos].join(" | "),
+  },
   { title: "Description", get: (x) => x.description },
 ];
 
@@ -32,7 +48,9 @@ function cleanAmount(text: string) {
 }
 
 /**
- * Compares an edited file with the products as they are now.
+ * Compares a file with the products as they are now. Rows without an ID are found by their
+ * name, so importing the same new product twice doesn't add it twice. Other rows without an
+ * ID are new products.
  * @returns A problem with the whole file, or what happens to each row.
  */
 export function reviewSheet(
@@ -42,19 +60,23 @@ export function reviewSheet(
   const titles = rows[0].map((x) => x.trim().toLowerCase());
   const has = (title: string) => titles.includes(title.toLowerCase());
 
-  if (!has("ID"))
+  if (!has("ID") && !has("Name"))
     return {
       problem:
-        "This file has no ID column. Export your products first, and change that file.",
+        "This file has no ID or Name column. Export your products to see which columns it can have.",
     };
-  if (has("Stock") && !has(EXPORTED_STOCK))
+  const hasIds = rows
+    .slice(1)
+    .some((cells) => has("ID") && cells[titles.indexOf("id")]?.trim());
+  if (hasIds && has("Stock") && !has(EXPORTED_STOCK))
     return {
       problem: `The column "${EXPORTED_STOCK}" is missing. It is needed to keep items that were sold in the meantime out of your stock.`,
     };
 
+  const toKey = (name: string) => name.trim().toLowerCase();
   const productById = new Map(products.map((x) => [x.id, x]));
   const findName = createNameFinder(products);
-  const rowById = new Map<number, number>();
+  const rowOf = new Map<number | string, number>();
   const reviews: Review[] = [];
 
   rows.slice(1).forEach((cells, index) => {
@@ -76,41 +98,78 @@ export function reviewSheet(
       });
 
     const idText = get("ID") ?? "";
-    const id = Number(idText);
-    const product = productById.get(id);
-    const earlierRow = rowById.get(id);
+    const name = get("Name") ?? "";
 
-    if (idText === "")
-      return refuse("It has no ID. New products can't be added with a file.");
-    if (!product) return refuse(`There is no product with ID ${idText}.`);
+    if (idText === "" && name === "")
+      return refuse("It needs an ID, or the name of a product.");
+
+    const sameName = products.filter(
+      (x) => !x.isDeleted && toKey(x.name) === toKey(name),
+    );
+    if (idText === "" && sameName.length > 1)
+      return refuse(
+        `You have ${sameName.length} products with this name. Add the ID of the right one.`,
+      );
+
+    const product =
+      idText === "" ? sameName[0] : productById.get(Number(idText));
+    if (idText !== "" && !product)
+      return refuse(`There is no product with ID ${idText}.`);
+
+    const key = product?.id ?? toKey(name);
+    const earlierRow = rowOf.get(key);
     if (earlierRow) return refuse(`This product is also in row ${earlierRow}.`);
-    rowById.set(id, row);
+    rowOf.set(key, row);
 
     const price = get("Price");
+    const salePrice = get("Sale price");
     const costPrice = get("Cost price");
     const stock = get("Stock");
     const exportedStock = get(EXPORTED_STOCK) ?? "";
 
-    if (stock !== undefined && !/^\d+$/.test(exportedStock))
+    if (
+      idText !== "" &&
+      stock !== undefined &&
+      !/^\d+$/.test(exportedStock)
+    )
       return refuse(`"${EXPORTED_STOCK}" must stay as it was in the export.`);
 
-    const review = reviewProduct(
-      product,
-      {
-        name: get("Name"),
-        brand: get("Brand"),
-        type: get("Type"),
-        description: get("Description"),
-        price: price === undefined ? undefined : cleanAmount(price),
-        costPrice: costPrice === undefined ? undefined : cleanAmount(costPrice),
-        stock:
-          stock === undefined
-            ? undefined
-            : { wanted: stock, loaded: Number(exportedStock) },
-        lowStockLevel: get(LOW_LEVEL),
-      },
-      findName,
-    );
+    const wanted: WantedValues = {
+      name: get("Name"),
+      brand: get("Brand"),
+      type: get("Type"),
+      description: get("Description"),
+      price: price === undefined ? undefined : cleanAmount(price),
+      salePrice: salePrice === undefined ? undefined : cleanAmount(salePrice),
+      saleStart: get("Sale starts"),
+      saleEnd: get("Sale ends"),
+      costPrice: costPrice === undefined ? undefined : cleanAmount(costPrice),
+      stock:
+        stock === undefined
+          ? undefined
+          : {
+              wanted: stock,
+              loaded:
+                idText === ""
+                  ? (product?.quantityInStock ?? 0)
+                  : Number(exportedStock),
+            },
+      lowStockLevel: get(LOW_LEVEL),
+      status: get("Status"),
+      publishAt: get("Publish on"),
+      photos: get("Photos"),
+    };
+
+    if (!product) {
+      reviews.push({
+        ...reviewNewProduct(wanted, findName),
+        key: `row ${row}`,
+        title: `Row ${row}: ${name}, a new product`,
+      });
+      return;
+    }
+
+    const review = reviewProduct(product, wanted, findName);
 
     if (product.isDeleted && (review.change || review.errors.length > 0))
       return refuse("This product is deleted. Restore it first to change it.");

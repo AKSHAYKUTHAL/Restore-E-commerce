@@ -11,6 +11,7 @@ namespace API.Data;
 public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(options)
 {
     public required DbSet<Product> Products { get; set; }
+    public required DbSet<ProductPhoto> ProductPhotos { get; set; }
     public required DbSet<Cart> Carts { get; set; }
     public required DbSet<Order> Orders { get; set; }
     public required DbSet<StockChange> StockChanges { get; set; }
@@ -32,6 +33,13 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             order.Property(x => x.ShippedAt).HasConversion(utc);
             order.Property(x => x.DeliveredAt).HasConversion(utc);
             order.Property(x => x.RefundedAt).HasConversion(utc);
+        });
+
+        builder.Entity<Product>(product =>
+        {
+            product.Property(x => x.SaleStart).HasConversion(utc);
+            product.Property(x => x.SaleEnd).HasConversion(utc);
+            product.Property(x => x.PublishedAt).HasConversion(utc);
         });
 
         builder.Entity<StockChange>().Property(x => x.Date).HasConversion(utc);

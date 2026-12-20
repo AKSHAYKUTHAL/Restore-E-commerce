@@ -33,6 +33,7 @@ public static class CartExtensions
     public static async Task<CartDto> ToDto(this Cart cart, StoreContext context)
     {
         var held = await context.GetHeldStock(cart);
+        var now = DateTime.UtcNow;
 
         return new CartDto
         {
@@ -45,16 +46,17 @@ public static class CartExtensions
                 {
                     ProductId = x.ProductId,
                     Name = x.Product.Name,
-                    Price = x.Product.Price,
+                    Price = x.Product.GetPrice(now),
+                    OriginalPrice = x.Product.IsOnSale(now) ? x.Product.Price : null,
                     Brand = x.Product.Brand,
                     Type = x.Product.Type,
                     PictureUrl = x.Product.PictureUrl,
                     Quantity = x.Quantity,
-                    // None of a deleted product can be bought, whatever is left of it
-                    QuantityInStock = x.Product.IsDeleted
-                        ? 0
-                        : x.Product.QuantityInStock + held.GetValueOrDefault(x.ProductId),
-                    IsDeleted = x.Product.IsDeleted,
+                    // What isn't in the shop can't be bought, whatever is left of it
+                    QuantityInStock = x.Product.IsInShop(now)
+                        ? x.Product.QuantityInStock + held.GetValueOrDefault(x.ProductId)
+                        : 0,
+                    IsUnavailable = !x.Product.IsInShop(now),
                 })
                 .ToList(),
         };

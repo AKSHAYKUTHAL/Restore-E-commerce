@@ -2,14 +2,38 @@ import type { IOrder } from "./order";
 import type { Pagination } from "./pagination";
 import type { IProduct } from "./product";
 
-export interface IAdminProduct extends IProduct {
+export type ProductStatus = "Live" | "Draft" | "Scheduled";
+
+/** Without a start the sale is on already, and without an end it goes on. */
+export type Sale = { price: number; start: string | null; end: string | null };
+
+/** Here the price is the normal price, also during a sale. */
+export interface IAdminProduct extends Omit<
+  IProduct,
+  "originalPrice" | "isNew"
+> {
+  // Also before the sale starts, but not once it is over
+  salePrice: number | null;
+  saleStart: string | null;
+  saleEnd: string | null;
+  isOnSale: boolean;
+  status: ProductStatus;
+  // Only for scheduled products
+  publishAt: string | null;
   costPrice: number | null;
   // Null means the usual level
   lowStockLevel: number | null;
   isDeleted: boolean;
 }
 
-export type ProductView = "All" | "Low" | "Out" | "NoCost" | "Deleted";
+export type ProductView =
+  | "All"
+  | "Sale"
+  | "Draft"
+  | "Low"
+  | "Out"
+  | "NoCost"
+  | "Deleted";
 
 export type AdminProductParams = {
   view: ProductView;
@@ -24,17 +48,28 @@ export type AdminProductParams = {
 export type AdminProducts = {
   items: IAdminProduct[];
   pagination: Pagination;
-  counts: { all: number; low: number; out: number; noCost: number; deleted: number };
+  counts: {
+    all: number;
+    sale: number;
+    draft: number;
+    low: number;
+    out: number;
+    noCost: number;
+    deleted: number;
+  };
 };
 
 // Whatever is left out stays as it is
 export type ProductChange = {
-  id: number;
+  // Without one, this is a new product
+  id?: number;
   name?: string;
   description?: string;
   brand?: string;
   type?: string;
   price?: number;
+  sale?: Sale;
+  removeSale?: boolean;
   costPrice?: number;
   removeCostPrice?: boolean;
   quantityInStock?: number;
@@ -43,6 +78,10 @@ export type ProductChange = {
   stockReason?: AdminStockReason;
   lowStockLevel?: number;
   removeLowStockLevel?: boolean;
+  // Links, with the main photo first
+  photos?: string[];
+  status?: ProductStatus;
+  publishAt?: string;
   isDeleted?: boolean;
 };
 

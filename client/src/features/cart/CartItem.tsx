@@ -1,6 +1,7 @@
 import { Add, DeleteOutline, Remove } from "@mui/icons-material";
 import { Box, IconButton, Typography } from "@mui/material";
 import type { Item } from "../../app/models/cart";
+import PriceLabel from "../../app/shared/components/PriceLabel";
 import { getLimitMessage } from "../../lib/stock";
 import { currencyFormat } from "../../lib/util";
 import { useAddCartItemMutation, useRemoveCartItemMutation } from "./cartApi";
@@ -13,7 +14,7 @@ export default function CartItem({ item }: Props) {
   const [removeCartItem, { isLoading: isRemoving }] =
     useRemoveCartItemMutation();
   const [addCartItem, { isLoading: isAdding }] = useAddCartItemMutation();
-  const limitMessage = item.isDeleted
+  const limitMessage = item.isUnavailable
     ? "This is no longer available. Please remove it from your cart."
     : getLimitMessage(item.quantityInStock, item.quantity);
 
@@ -59,7 +60,11 @@ export default function CartItem({ item }: Props) {
           variant="body2"
           color="text.secondary"
         >
-          {currencyFormat(item.price)} each
+          <PriceLabel
+            price={item.price}
+            originalPrice={item.originalPrice}
+          />{" "}
+          each
         </Typography>
 
         <Box sx={{ display: "flex", alignItems: "center", gap: 1, mt: 1 }}>

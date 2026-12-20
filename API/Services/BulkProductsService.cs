@@ -6,7 +6,9 @@ using Microsoft.EntityFrameworkCore;
 
 namespace API.Services;
 
-/// <summary>Changes many products at once: either all of them are saved, or none.</summary>
+/// <summary>
+/// Changes or adds many products at once: either all of them are saved, or none.
+/// </summary>
 public class BulkProductsService(StoreContext context)
 {
     private const int MaxAttempts = 3;
@@ -14,14 +16,39 @@ public class BulkProductsService(StoreContext context)
     /// <returns>What is wrong, or null when everything is saved.</returns>
     public async Task<string?> Save(List<ProductChangeDto> changes, string changedBy)
     {
-        if (changes.DistinctBy(x => x.Id).Count() != changes.Count)
+        var ids = changes.Where(x => x.Id != null).Select(x => x.Id).ToList();
+
+        if (ids.Distinct().Count() != ids.Count)
             return "A product is in the list twice. Nothing was changed";
 
+        return await Retry(() => TrySave(changes, changedBy));
+    }
+
+    /// <summary>Chooses the products for the home page, in this order.</summary>
+    public Task<string?> SetHomeProducts(List<int> ids) =>
+        Retry(async () =>
+        {
+            var products = await context
+                .Products.Where(x => x.HomePosition != null || ids.Contains(x.Id))
+                .ToListAsync();
+
+            foreach (var product in products)
+            {
+                var position = ids.IndexOf(product.Id);
+                product.HomePosition = position < 0 ? null : position;
+            }
+
+            await context.SaveChangesAsync();
+            return null;
+        });
+
+    private async Task<string?> Retry(Func<Task<string?>> save)
+    {
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
             try
             {
-                return await TrySave(changes, changedBy);
+                return await save();
             }
             catch (DbUpdateConcurrencyException)
             {
@@ -37,13 +64,23 @@ public class BulkProductsService(StoreContext context)
     private async Task<string?> TrySave(List<ProductChangeDto> changes, string changedBy)
     {
         var ids = changes.Select(x => x.Id).ToList();
-        var products = await context.Products.Where(x => ids.Contains(x.Id)).ToDictionaryAsync(x => x.Id);
+        var products = await context
+            .Products.Include(x => x.MorePhotos)
+            .Where(x => ids.Contains(x.Id))
+            .ToDictionaryAsync(x => x.Id);
 
-        // Everything is checked before anything is changed
         foreach (var change in changes)
         {
-            if (!products.TryGetValue(change.Id, out var product))
-                return $"Product {change.Id} doesn't exist anymore. Nothing was changed";
+            if (change.Id is not { } id)
+            {
+                if (IsIncomplete(change))
+                    return "A new product needs a name, description, price, brand, type, stock "
+                        + "and photo. Nothing was changed";
+                continue;
+            }
+
+            if (!products.TryGetValue(id, out var product))
+                return $"Product {id} doesn't exist anymore. Nothing was changed";
 
             if (product.IsDeleted && change.IsDeleted == null)
                 return $"{product.Name} was deleted. Nothing was changed";
@@ -57,13 +94,22 @@ public class BulkProductsService(StoreContext context)
         var brands = new KnownNames(existing.Select(x => x.Brand));
         var types = new KnownNames(existing.Select(x => x.Type));
 
+        var photos = await FindPhotos(changes);
+        var now = DateTime.UtcNow;
+
         foreach (var change in changes)
         {
-            var product = products[change.Id];
-            Apply(change, product, brands, types);
+            var product = change.Id is { } id ? products[id] : AddProduct(change);
+
+            // Nothing is saved until every product is right
+            if (Apply(change, product, brands, types, photos, now) is { } error)
+                return $"{error}. Nothing was changed";
+
             context.RecordStockChange(
                 product,
-                change.StockReason ?? StockReason.Changed,
+                change.Id == null
+                    ? StockReason.NewProduct
+                    : change.StockReason ?? StockReason.Changed,
                 changedBy
             );
         }
@@ -73,11 +119,62 @@ public class BulkProductsService(StoreContext context)
         return null;
     }
 
-    private static void Apply(
+    private static bool IsIncomplete(ProductChangeDto change) =>
+        change.Name == null
+        || change.Description == null
+        || change.Price == null
+        || change.Brand == null
+        || change.Type == null
+        || change.QuantityInStock == null
+        || change.Photos == null;
+
+    private Product AddProduct(ProductChangeDto change)
+    {
+        var product = new Product
+        {
+            Name = change.Name!,
+            Description = change.Description!,
+            Brand = change.Brand!,
+            Type = change.Type!,
+            PictureUrl = change.Photos![0],
+            // Until its status is set
+            IsDraft = true,
+        };
+        change.Status ??= ProductStatus.Live;
+        context.Products.Add(product);
+        return product;
+    }
+
+    // Photos that were uploaded here keep their id, so they can be deleted later
+    private async Task<Dictionary<string, Photo>> FindPhotos(List<ProductChangeDto> changes)
+    {
+        var links = changes.SelectMany(x => x.Photos ?? []).Distinct().ToList();
+
+        if (links.Count == 0)
+            return [];
+
+        var known = await context
+            .Products.Where(x => links.Contains(x.PictureUrl) && x.PublicId != null)
+            .Select(x => new { Url = x.PictureUrl, x.PublicId })
+            .Concat(
+                context
+                    .ProductPhotos.Where(x => links.Contains(x.Url) && x.PublicId != null)
+                    .Select(x => new { x.Url, x.PublicId })
+            )
+            .ToListAsync();
+        var ids = known.GroupBy(x => x.Url).ToDictionary(x => x.Key, x => x.First().PublicId);
+
+        return links.ToDictionary(x => x, x => new Photo(x, ids.GetValueOrDefault(x)));
+    }
+
+    /// <returns>What is wrong, or null when the change is possible.</returns>
+    private static string? Apply(
         ProductChangeDto change,
         Product product,
         KnownNames brands,
-        KnownNames types
+        KnownNames types,
+        Dictionary<string, Photo> photos,
+        DateTime now
     )
     {
         product.Name = change.Name?.Trim() ?? product.Name;
@@ -101,6 +198,20 @@ public class BulkProductsService(StoreContext context)
                 wanted,
                 change.LoadedQuantity ?? product.QuantityInStock
             );
+
+        if (change.Photos != null)
+            product.SetPhotos([.. change.Photos.Distinct().Select(x => photos[x])]);
+
+        if (change.RemoveSale || change.Sale != null)
+            product.SetSale(change.Sale);
+
+        if (
+            change.Status is { } status
+            && product.SetStatus(status, change.PublishAt, now) is { } error
+        )
+            return error;
+
+        return product.CheckSale(now);
     }
 
     /// <summary>

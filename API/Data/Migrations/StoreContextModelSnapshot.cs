@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261220132004_AddStockControl";
+    public override string LastMigrationId => "20261220163220_AddMerchandising";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -221,7 +221,13 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<int?>("HomePosition")
+                    .HasColumnType("int");
+
                 b.Property<bool>("IsDeleted")
+                    .HasColumnType("bit");
+
+                b.Property<bool>("IsDraft")
                     .HasColumnType("bit");
 
                 b.Property<int?>("LowStockLevel")
@@ -241,6 +247,9 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Property<string>("PublicId")
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<DateTime?>("PublishedAt")
+                    .HasColumnType("datetime2");
+
                 b.Property<int>("QuantityInStock")
                     .HasColumnType("int");
 
@@ -250,6 +259,15 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAddOrUpdate()
                     .HasColumnType("rowversion");
 
+                b.Property<DateTime?>("SaleEnd")
+                    .HasColumnType("datetime2");
+
+                b.Property<long?>("SalePrice")
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("SaleStart")
+                    .HasColumnType("datetime2");
+
                 b.Property<string>("Type")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
@@ -257,6 +275,34 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Products");
+            });
+
+        modelBuilder.Entity("API.Entities.ProductPhoto", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("Position")
+                    .HasColumnType("int");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("int");
+
+                b.Property<string>("PublicId")
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<string>("Url")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ProductId");
+
+                b.ToTable("ProductPhotos");
             });
 
         modelBuilder.Entity("API.Entities.StockChange", b =>
@@ -685,6 +731,15 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("API.Entities.ProductPhoto", b =>
+            {
+                b.HasOne("API.Entities.Product", null)
+                    .WithMany("MorePhotos")
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+            });
+
         modelBuilder.Entity("API.Entities.StockChange", b =>
             {
                 b.HasOne("API.Entities.OrderAggregate.Order", "Order")
@@ -770,6 +825,11 @@ partial class StoreContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("API.Entities.OrderAggregate.Order", b =>
             {
                 b.Navigation("OrderItems");
+            });
+
+        modelBuilder.Entity("API.Entities.Product", b =>
+            {
+                b.Navigation("MorePhotos");
             });
 #pragma warning restore 612, 618
     }

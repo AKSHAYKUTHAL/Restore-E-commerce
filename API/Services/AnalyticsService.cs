@@ -1,5 +1,6 @@
 using API.Data;
 using API.DTOs;
+using API.Entities;
 using API.Entities.OrderAggregate;
 using API.Extensions;
 using API.RequestHelpers;
@@ -127,7 +128,7 @@ public class AnalyticsService(StoreContext context)
         // Deleted ones too, because they may have been sold
         var products = await context
             .Products.AsNoTracking()
-            .ProjectToAdminDto()
+            .ProjectToAdminDto(DateTime.UtcNow)
             .ToDictionaryAsync(x => x.Id);
 
         // Orders don't store the type or brand, so these are the current ones
@@ -139,7 +140,9 @@ public class AnalyticsService(StoreContext context)
         var lastSold = await GetLastSold();
         var soldIds = sold.Select(x => x.ProductId).ToHashSet();
 
-        var available = products.Values.Where(x => !x.IsDeleted).ToList();
+        var available = products
+            .Values.Where(x => !x.IsDeleted && x.Status != ProductStatus.Draft)
+            .ToList();
         var forecasts = available
             .Select(x => (Product: x, Sold: recentlySold.GetValueOrDefault(x.Id)))
             .Where(x => x.Sold >= MinSoldForForecast)
@@ -283,9 +286,9 @@ public class AnalyticsService(StoreContext context)
     {
         var products = await context
             .Products.AsNoTracking()
-            .NotDeleted()
+            .Published()
             .NeedsReorder()
-            .ProjectToAdminDto()
+            .ProjectToAdminDto(DateTime.UtcNow)
             .ToListAsync();
         var recentlySold = await GetQuantitiesSince(DateTime.UtcNow.AddDays(-ForecastDays));
 
@@ -324,7 +327,7 @@ public class AnalyticsService(StoreContext context)
 
     public async Task<AttentionDto> GetAttention()
     {
-        var products = context.Products.NotDeleted();
+        var products = context.Products.Published();
         var orders = context.Orders;
 
         return new AttentionDto(

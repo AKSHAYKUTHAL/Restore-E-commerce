@@ -295,9 +295,13 @@ public class OrdersService(
         if (order?.OrderStatus == OrderStatus.Pending)
             await ReleaseStock(order);
 
+        // One moment for the whole order: a sale can end while it is placed
+        var now = DateTime.UtcNow;
         var shortages = cart
-            .Items.Where(x => x.Product.IsDeleted || x.Product.QuantityInStock < x.Quantity)
-            .Select(x => DescribeShortage(x.Product))
+            .Items.Where(x =>
+                !x.Product.IsInShop(now) || x.Product.QuantityInStock < x.Quantity
+            )
+            .Select(x => DescribeShortage(x.Product, now))
             .ToList();
 
         if (shortages.Count > 0)
@@ -307,13 +311,14 @@ public class OrdersService(
             return new(null, string.Join(" ", shortages));
         }
 
-        var items = cart.Items.Select(CreateOrderItem).ToList();
+        var items = cart.Items.Select(x => CreateOrderItem(x, now)).ToList();
         var subtotal = items.Sum(x => x.Price * x.Quantity);
         var discount = DiscountService.CalculateDiscount(cart.Coupon, subtotal);
         var deliveryFee = CalculateDeliveryFee(subtotal);
 
-        // For example a price change. Never charge for something the customer hasn't seen
-        if (!MatchesWhatWasShown(orderDto, cart, subtotal + deliveryFee - discount))
+        // For example a price change, or a sale that ended. Never charge for something the
+        // customer hasn't seen
+        if (!MatchesWhatWasShown(orderDto, items, subtotal + deliveryFee - discount))
         {
             context.ChangeTracker.Clear();
             return new(null, "Your order has changed. Please check it before paying.");
@@ -393,7 +398,11 @@ public class OrdersService(
         }
     }
 
-    private static bool MatchesWhatWasShown(CreateOrderDto shown, Cart cart, long total)
+    private static bool MatchesWhatWasShown(
+        CreateOrderDto shown,
+        List<OrderItem> items,
+        long total
+    )
     {
         if (shown.ExpectedTotal is { } expectedTotal && expectedTotal != total)
             return false;
@@ -402,17 +411,17 @@ public class OrdersService(
             || shown
                 .ExpectedItems.ToHashSet()
                 .SetEquals(
-                    cart.Items.Select(x => new ExpectedItemDto(
-                        x.ProductId,
+                    items.Select(x => new ExpectedItemDto(
+                        x.ItemOrdered.ProductId,
                         x.Quantity,
-                        x.Product.Price
+                        x.Price
                     ))
                 );
     }
 
-    private static string DescribeShortage(Product product)
+    private static string DescribeShortage(Product product, DateTime now)
     {
-        if (product.IsDeleted)
+        if (!product.IsInShop(now))
             return $"{product.Name} is no longer available.";
 
         return product.QuantityInStock <= 0
@@ -422,7 +431,7 @@ public class OrdersService(
 
     private static long CalculateDeliveryFee(long subtotal) => subtotal > 10000 ? 0 : 500;
 
-    private static OrderItem CreateOrderItem(CartItem item) =>
+    private static OrderItem CreateOrderItem(CartItem item, DateTime now) =>
         new()
         {
             ItemOrdered = new ProductItemOrdered
@@ -431,7 +440,7 @@ public class OrdersService(
                 PictureUrl = item.Product.PictureUrl,
                 Name = item.Product.Name,
             },
-            Price = item.Product.Price,
+            Price = item.Product.GetPrice(now),
             CostPrice = item.Product.CostPrice,
             Quantity = item.Quantity,
         };

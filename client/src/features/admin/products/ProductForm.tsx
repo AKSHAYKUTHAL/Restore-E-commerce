@@ -7,6 +7,7 @@ import {
   Grid2,
   IconButton,
   InputAdornment,
+  MenuItem,
   Typography,
 } from "@mui/material";
 import { useEffect, useState } from "react";
@@ -18,7 +19,6 @@ import type {
   IAdminProduct,
 } from "../../../app/models/admin";
 import AppComboInput from "../../../app/shared/components/AppComboInput";
-import AppDropzone from "../../../app/shared/components/AppDropzone";
 import AppTextInput from "../../../app/shared/components/AppTextInput";
 import ConfirmDialog from "../../../app/shared/components/ConfirmDialog";
 import {
@@ -26,10 +26,15 @@ import {
   type ProductInput,
   type ProductOutput,
 } from "../../../lib/schemas/productSchema";
+import { toDateField } from "../../../lib/dates";
 import { describeSave, LOW_STOCK } from "../../../lib/stock";
 import { handleApiError, toDollars } from "../../../lib/util";
-import { useFetchFiltersQuery } from "../../catalog/catalogApi";
-import { useCreateProductMutation, useUpdateProductMutation } from "../adminApi";
+import {
+  useCreateProductMutation,
+  useFetchProductFiltersQuery,
+  useUpdateProductMutation,
+} from "../adminApi";
+import PhotosField from "./PhotosField";
 import ProductPreview from "./ProductPreview";
 import ProfitHint from "./ProfitHint";
 import ReasonSelect from "./ReasonSelect";
@@ -55,14 +60,29 @@ const getDefaults = (
   name: product && isCopy ? `${product.name} (copy)` : (product?.name ?? ""),
   description: product?.description ?? "",
   price: toDollars(product?.price),
+  // A copy has no sale of its own yet
+  salePrice: isCopy ? "" : toDollars(product?.salePrice),
+  saleStart: isCopy ? "" : toDateField(product?.saleStart),
+  saleEnd: isCopy ? "" : toDateField(product?.saleEnd),
   costPrice: toDollars(product?.costPrice),
   type: product?.type ?? "",
   brand: product?.brand ?? "",
   quantityInStock: isCopy ? "0" : (product?.quantityInStock.toString() ?? ""),
   lowStockLevel: product?.lowStockLevel?.toString() ?? "",
-  pictureUrl: product?.pictureUrl ?? "",
-  file: null,
+  status: (!isCopy && product?.status) || "Live",
+  publishAt: isCopy ? "" : toDateField(product?.publishAt),
+  photos: product
+    ? [product.pictureUrl, ...product.morePhotos].map((url) => ({ url }))
+    : [],
 });
+
+const dateField = { inputLabel: { shrink: true } } as const;
+
+const describeNew = {
+  Live: "is now in the shop",
+  Draft: "is saved as a draft",
+  Scheduled: "is saved, and goes into the shop by itself",
+};
 
 const inDollars = {
   input: {
@@ -96,9 +116,12 @@ export default function ProductForm({
   const [stockReason, setStockReason] = useState<AdminStockReason>("Changed");
   const isStockChanged =
     isEdit && values.quantityInStock !== defaultValues.quantityInStock;
-  const photo = usePhotoUrl(values.file) ?? values.pictureUrl;
+  const photo = values.photos[0]?.url ?? "";
+  const normalPrice = Math.round(Number(values.price) * 100) || 0;
+  const typedSale = Math.round(Number(values.salePrice) * 100);
+  const salePrice = typedSale > 0 && typedSale < normalPrice ? typedSale : 0;
 
-  const { data: filters } = useFetchFiltersQuery();
+  const { data: filters } = useFetchProductFiltersQuery();
   const [createProduct] = useCreateProductMutation();
   const [updateProduct] = useUpdateProductMutation();
 
@@ -120,12 +143,24 @@ export default function ProductForm({
     formData.append("name", data.name);
     formData.append("description", data.description);
     formData.append("price", data.price.toString());
+    if (data.salePrice !== undefined) {
+      formData.append("salePrice", data.salePrice.toString());
+      formData.append("saleStart", data.saleStart ?? "");
+      formData.append("saleEnd", data.saleEnd ?? "");
+    }
     formData.append("costPrice", data.costPrice?.toString() ?? "");
     formData.append("type", data.type);
     formData.append("brand", data.brand);
     formData.append("quantityInStock", data.quantityInStock.toString());
     formData.append("lowStockLevel", data.lowStockLevel?.toString() ?? "");
-    if (data.file) formData.append("file", data.file);
+    formData.append("status", data.status);
+    if (data.status === "Scheduled")
+      formData.append("publishAt", data.publishAt ?? "");
+    for (const { url, file } of data.photos) {
+      // New ones are uploaded, in the same order
+      formData.append("photos", file ? "new" : url);
+      if (file) formData.append("files", file);
+    }
 
     try {
       if (product && isEdit) {
@@ -138,19 +173,20 @@ export default function ProductForm({
           describeSave(data.name, data.quantityInStock, quantityInStock),
         );
       } else {
-        if (product && !data.file)
-          formData.append("copyPhotoFrom", product.id.toString());
+        if (product)
+          formData.append("copyPhotosFrom", product.id.toString());
         await createProduct(formData).unwrap();
-        toast.success(`${data.name} is now in the shop`);
+        toast.success(`${data.name} ${describeNew[data.status]}`);
       }
       onClose();
     } catch (error) {
       handleApiError<ProductInput>(error, setError, [
-        // Before "price", which is also part of its name
+        // Before "price", which is also part of their names
         "costPrice",
+        "salePrice",
         "brand",
         "description",
-        "file",
+        "photos",
         "name",
         "price",
         "quantityInStock",
@@ -204,11 +240,7 @@ export default function ProductForm({
               spacing={2.5}
             >
               <Grid2 size={12}>
-                <AppDropzone
-                  control={control}
-                  name="file"
-                  preview={photo}
-                />
+                <PhotosField control={control} />
               </Grid2>
               <Grid2 size={12}>
                 <AppTextInput
@@ -261,9 +293,43 @@ export default function ProductForm({
               <Grid2 size={12}>
                 <ProfitHint
                   price={values.price}
+                  salePrice={values.salePrice}
                   cost={values.costPrice}
                 />
               </Grid2>
+              <Grid2 size={12}>
+                <AppTextInput
+                  control={control}
+                  name="salePrice"
+                  label="Sale price (optional)"
+                  slotProps={inDollars}
+                  helperText="Empty means no sale."
+                />
+              </Grid2>
+              {values.salePrice.trim() && (
+                <>
+                  <Grid2 size={{ xs: 12, sm: 6 }}>
+                    <AppTextInput
+                      control={control}
+                      name="saleStart"
+                      label="Sale starts"
+                      type="datetime-local"
+                      slotProps={dateField}
+                      helperText="Empty means at once."
+                    />
+                  </Grid2>
+                  <Grid2 size={{ xs: 12, sm: 6 }}>
+                    <AppTextInput
+                      control={control}
+                      name="saleEnd"
+                      label="Sale ends"
+                      type="datetime-local"
+                      slotProps={dateField}
+                      helperText="Empty means until you end it."
+                    />
+                  </Grid2>
+                </>
+              )}
               <Grid2 size={{ xs: 12, sm: 6 }}>
                 <AppTextInput
                   control={control}
@@ -290,6 +356,34 @@ export default function ProductForm({
                   />
                 </Grid2>
               )}
+              <Grid2 size={{ xs: 12, sm: 6 }}>
+                <AppTextInput
+                  control={control}
+                  name="status"
+                  label="Status"
+                  select
+                  helperText={
+                    values.status === "Live"
+                      ? "Customers can see and buy it."
+                      : "Customers can't see it yet."
+                  }
+                >
+                  <MenuItem value="Live">In the shop</MenuItem>
+                  <MenuItem value="Draft">Draft</MenuItem>
+                  <MenuItem value="Scheduled">In the shop from a date</MenuItem>
+                </AppTextInput>
+              </Grid2>
+              {values.status === "Scheduled" && (
+                <Grid2 size={{ xs: 12, sm: 6 }}>
+                  <AppTextInput
+                    control={control}
+                    name="publishAt"
+                    label="Goes into the shop"
+                    type="datetime-local"
+                    slotProps={dateField}
+                  />
+                </Grid2>
+              )}
             </Grid2>
           </Grid2>
           <Grid2 size={{ xs: 12, md: 4.5 }}>
@@ -298,8 +392,10 @@ export default function ProductForm({
                 id: product?.id ?? 0,
                 name: values.name || "Product name",
                 description: values.description,
-                price: Math.round(Number(values.price) * 100) || 0,
+                price: salePrice || normalPrice,
+                originalPrice: salePrice ? normalPrice : null,
                 pictureUrl: photo,
+                morePhotos: [],
                 type: values.type,
                 brand: values.brand,
                 quantityInStock: Number(values.quantityInStock) || 0,
@@ -352,19 +448,4 @@ export default function ProductForm({
       />
     </Box>
   );
-}
-
-/** Something to show for a chosen photo before it is uploaded. */
-function usePhotoUrl(file: File | null) {
-  const [photo, setPhoto] = useState<{ file: File; url: string }>();
-
-  useEffect(() => {
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => setPhoto({ file, url: reader.result as string });
-    reader.readAsDataURL(file);
-    return () => reader.abort();
-  }, [file]);
-
-  return photo && photo.file === file ? photo.url : undefined;
 }

@@ -14,9 +14,8 @@ namespace API.Controllers
     public class ProductsController(
         StoreContext context,
         IMapper mapper,
-        ImageService imageService,
-        BulkProductsService bulkProducts,
-        ILogger<ProductsController> logger
+        ProductPhotosService photos,
+        BulkProductsService bulkProducts
     ) : BaseApiController
     {
         private const string ChangedElsewhere =
@@ -25,19 +24,22 @@ namespace API.Controllers
         private readonly StoreContext context = context;
 
         [HttpGet]
-        public async Task<ActionResult<List<Product>>> GetProducts(
+        public async Task<ActionResult<List<ProductDto>>> GetProducts(
             [FromQuery] ProductParams productParams
         )
         {
+            var now = DateTime.UtcNow;
             var query = context
-                .Products.NotDeleted()
-                .Sort(productParams.OrderBy)
+                .Products.InShop(now)
+                .Sort(productParams.OrderBy, now)
                 .Search(productParams.SearchTerm)
-                .Filter(productParams.Brands, productParams.Types)
-                .AsQueryable();
+                .Filter(productParams.Brands, productParams.Types);
 
-            var products = await PagedList<Product>.ToPagedList(
-                query,
+            if (productParams.OnSale)
+                query = query.OnSale(now);
+
+            var products = await PagedList<ProductDto>.ToPagedList(
+                query.ProjectToDto(now),
                 productParams.PageNumber,
                 productParams.PageSize
             );
@@ -46,82 +48,96 @@ namespace API.Controllers
             return products;
         }
 
-        [HttpGet("{id}")]
-        public async Task<ActionResult<Product>> GetProduct(int id)
+        [HttpGet("{id:int}")]
+        public async Task<ActionResult<ProductDto>> GetProduct(int id)
         {
-            var product = await context.Products.FindAsync(id);
+            var now = DateTime.UtcNow;
+            var product = await context
+                .Products.InShop(now)
+                .Where(x => x.Id == id)
+                .ProjectToDto(now)
+                .FirstOrDefaultAsync();
 
-            if (product == null || product.IsDeleted)
-                return NotFound();
-
-            return product;
+            return product == null ? NotFound() : product;
         }
 
         [HttpGet("filters")]
-        public async Task<ActionResult> GetFilters()
+        public async Task<ActionResult<ProductFiltersDto>> GetFilters()
         {
-            var products = context.Products.NotDeleted();
-            var brands = await products.Select(x => x.Brand).Distinct().ToListAsync();
-            var types = await products.Select(x => x.Type).Distinct().ToListAsync();
+            var now = DateTime.UtcNow;
 
-            return Ok(new { brands, types });
+            return await context.Products.InShop(now).GetFilters(now);
         }
 
         [HttpGet("categories")]
         public async Task<ActionResult<List<CategoryDto>>> GetCategories() =>
             await context
-                .Products.NotDeleted()
+                .Products.InShop(DateTime.UtcNow)
                 .GroupBy(x => x.Type)
                 .OrderBy(x => x.Key)
                 .Select(x => new CategoryDto(x.Key, x.OrderBy(p => p.Id).First().PictureUrl))
                 .ToListAsync();
 
+        [HttpGet("home")]
+        public async Task<ActionResult<HomeProductsDto>> GetHomeProducts()
+        {
+            var now = DateTime.UtcNow;
+            var products = context.Products.InShop(now);
+            var chosen = await products
+                .Where(x => x.HomePosition != null)
+                .OrderBy(x => x.HomePosition)
+                .ProjectToDto(now)
+                .ToListAsync();
+
+            if (chosen.Count > 0)
+                return new HomeProductsDto(true, chosen);
+
+            return new HomeProductsDto(
+                false,
+                await products.Sort("priceDesc", now).Take(8).ProjectToDto(now).ToListAsync()
+            );
+        }
+
         [Authorize(Roles = "Admin")]
         [HttpPost]
-        public async Task<ActionResult<Product>> CreateProduct(CreateProductDto productDto)
+        public async Task<ActionResult> CreateProduct([FromForm] CreateProductDto productDto)
         {
             var product = mapper.Map<Product>(productDto);
+            // Until its status is set
+            product.IsDraft = true;
+
+            if (CheckSaleAndStatus(product, productDto.Status, productDto.PublishAt) is { } error)
+                return BadRequest(error);
+
             await ReuseExistingNames(product);
 
-            if (productDto.File != null)
-            {
-                var imageResult = await imageService.AddImageAsync(productDto.File);
+            var source = await FindWithPhotos(productDto.CopyPhotosFrom ?? 0);
+            var (newPhotos, uploadError) = await photos.Upload(
+                productDto.Photos,
+                productDto.Files,
+                source?.GetPhotos() ?? []
+            );
 
-                if (imageResult.Error != null)
-                {
-                    return BadRequest(imageResult.Error.Message);
-                }
+            if (uploadError != null)
+                return BadRequest(uploadError);
 
-                product.PictureUrl = imageResult.SecureUrl.AbsoluteUri;
-                product.PublicId = imageResult.PublicId;
-            }
-            else
-            {
-                var source = await context.Products.FindAsync(productDto.CopyPhotoFrom ?? 0);
-
-                if (source == null)
-                    return BadRequest("Please add a photo");
-
-                product.PictureUrl = source.PictureUrl;
-                product.PublicId = source.PublicId;
-            }
+            product.SetPhotos(newPhotos);
 
             context.Products.Add(product);
             context.RecordStockChange(product, StockReason.NewProduct, User.GetUsername());
 
-            var result = await context.SaveChangesAsync() > 0;
+            await context.SaveChangesAsync();
 
-            if (result)
-                return CreatedAtAction(nameof(GetProduct), new { Id = product.Id }, product);
-
-            return BadRequest("Problem creating new procuct");
+            return CreatedAtAction(nameof(GetProduct), new { product.Id }, new { product.Id });
         }
 
         [Authorize(Roles = "Admin")]
         [HttpPut]
-        public async Task<ActionResult> UpdateProduct(UpdateProductDto updateProductDto)
+        public async Task<ActionResult> UpdateProduct(
+            [FromForm] UpdateProductDto updateProductDto
+        )
         {
-            var product = await context.Products.FindAsync(updateProductDto.Id);
+            var product = await FindWithPhotos(updateProductDto.Id);
 
             if (product == null)
                 return NotFound();
@@ -132,6 +148,13 @@ namespace API.Controllers
             var currentStock = product.QuantityInStock;
 
             mapper.Map(updateProductDto, product);
+
+            if (
+                CheckSaleAndStatus(product, updateProductDto.Status, updateProductDto.PublishAt) is
+                { } error
+            )
+                return BadRequest(error);
+
             await ReuseExistingNames(product);
 
             // Apply the admin's change to the current stock, so items that sold while the
@@ -143,19 +166,17 @@ namespace API.Controllers
                     loaded
                 );
 
-            var oldImageId = product.PublicId;
-            var oldPictureUrl = product.PictureUrl;
+            var oldPhotos = product.GetPhotos();
+            var (newPhotos, uploadError) = await photos.Upload(
+                updateProductDto.Photos,
+                updateProductDto.Files,
+                oldPhotos
+            );
 
-            if (updateProductDto.File != null)
-            {
-                var imageResult = await imageService.AddImageAsync(updateProductDto.File);
+            if (uploadError != null)
+                return BadRequest(uploadError);
 
-                if (imageResult.Error != null)
-                    return BadRequest(imageResult.Error.Message);
-
-                product.PictureUrl = imageResult.SecureUrl.AbsoluteUri;
-                product.PublicId = imageResult.PublicId;
-            }
+            product.SetPhotos(newPhotos);
 
             context.RecordStockChange(
                 product,
@@ -169,23 +190,13 @@ namespace API.Controllers
             }
             catch (DbUpdateConcurrencyException)
             {
-                // The product still uses its old image, so discard the new upload
-                if (product.PublicId != oldImageId)
-                    await DeleteImage(product.PublicId);
+                // The product still has its old photos, so discard the new uploads
+                await photos.DeleteUnused(newPhotos.Except(oldPhotos));
 
                 return BadRequest(ChangedElsewhere);
             }
 
-            // Only delete the old image once nothing points to it: not a duplicate of this
-            // product, and not a past order
-            if (
-                product.PublicId != oldImageId
-                && !await context.Products.AnyAsync(x => x.PictureUrl == oldPictureUrl)
-                && !await context.Orders.AnyAsync(order =>
-                    order.OrderItems.Any(x => x.ItemOrdered.PictureUrl == oldPictureUrl)
-                )
-            )
-                await DeleteImage(oldImageId);
+            await photos.DeleteUnused(oldPhotos.Except(newPhotos));
 
             return Ok(new { product.QuantityInStock });
         }
@@ -212,18 +223,33 @@ namespace API.Controllers
                         stockDto.StockReason ?? StockReason.Changed,
                         User.GetUsername()
                     );
+                    return null;
                 }
             );
 
         [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}/price")]
         public Task<ActionResult> UpdatePrice(int id, UpdatePriceDto priceDto) =>
-            ChangeProduct(id, product => product.Price = priceDto.Price);
+            ChangeProduct(
+                id,
+                product =>
+                {
+                    product.Price = priceDto.Price;
+                    return product.CheckSale(DateTime.UtcNow);
+                }
+            );
 
         [Authorize(Roles = "Admin")]
         [HttpPut("{id:int}/cost-price")]
         public Task<ActionResult> UpdateCostPrice(int id, UpdateCostPriceDto costDto) =>
-            ChangeProduct(id, product => product.CostPrice = costDto.CostPrice);
+            ChangeProduct(
+                id,
+                product =>
+                {
+                    product.CostPrice = costDto.CostPrice;
+                    return null;
+                }
+            );
 
         [Authorize(Roles = "Admin")]
         [HttpPost("{id:int}/restore")]
@@ -277,15 +303,17 @@ namespace API.Controllers
             return BadRequest("Problem deleting the product");
         }
 
-        // For changes to one value, made straight from the product list
-        private async Task<ActionResult> ChangeProduct(int id, Action<Product> change)
+        // For changes to one value, made straight from the product list. The change returns
+        // what is wrong with it, if anything
+        private async Task<ActionResult> ChangeProduct(int id, Func<Product, string?> change)
         {
             var product = await context.Products.FindAsync(id);
 
             if (product == null || product.IsDeleted)
                 return BadRequest("This product was deleted");
 
-            change(product);
+            if (change(product) is { } error)
+                return BadRequest(error);
 
             try
             {
@@ -318,27 +346,30 @@ namespace API.Controllers
                     .FirstOrDefaultAsync() ?? type;
         }
 
-        // A leftover image is harmless, so a failed cleanup is logged and not reported as an error
-        private async Task DeleteImage(string? publicId)
+        private Task<Product?> FindWithPhotos(int id) =>
+            context.Products.Include(x => x.MorePhotos).FirstOrDefaultAsync(x => x.Id == id);
+
+        private static string? CheckSaleAndStatus(
+            Product product,
+            ProductStatus status,
+            DateTime? publishAt
+        )
         {
-            if (string.IsNullOrEmpty(publicId))
-                return;
+            var now = DateTime.UtcNow;
 
-            try
-            {
-                var result = await imageService.DeleteImageAsync(publicId);
+            // Dates mean nothing without a sale price
+            product.SetSale(
+                product.SalePrice is { } price
+                    ? new SaleDto
+                    {
+                        Price = price,
+                        Start = product.SaleStart,
+                        End = product.SaleEnd,
+                    }
+                    : null
+            );
 
-                if (result.Error != null)
-                    logger.LogWarning(
-                        "Failed to delete image {PublicId}: {Error}",
-                        publicId,
-                        result.Error.Message
-                    );
-            }
-            catch (Exception ex)
-            {
-                logger.LogWarning(ex, "Failed to delete image {PublicId}", publicId);
-            }
+            return product.CheckSale(now) ?? product.SetStatus(status, publishAt, now);
         }
     }
 }

@@ -3,13 +3,21 @@ import {
   DeleteOutline,
   Edit,
   History,
+  MoreVert,
   RestoreFromTrash,
+  Storefront,
+  Visibility,
+  VisibilityOff,
 } from "@mui/icons-material";
 import {
   Box,
   Button,
   Checkbox,
+  Chip,
   IconButton,
+  ListItemIcon,
+  Menu,
+  MenuItem,
   Table,
   TableBody,
   TableCell,
@@ -20,9 +28,12 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
+import { useState } from "react";
+import { Link } from "react-router-dom";
 import type { IAdminProduct } from "../../../app/models/admin";
 import ProductPhoto from "../../../app/shared/components/ProductPhoto";
 import StockLabel from "../../../app/shared/components/StockLabel";
+import { describeStatus, getCurrentPrice } from "../../../lib/merchandising";
 import { currencyFormat } from "../../../lib/util";
 import CostEditor from "./CostEditor";
 import PriceEditor from "./PriceEditor";
@@ -40,17 +51,11 @@ type Props = {
   onDelete: (product: IAdminProduct) => void;
   onHistory: (product: IAdminProduct) => void;
   onRestore: (product: IAdminProduct) => void;
+  onStatus: (product: IAdminProduct, status: "Live" | "Draft") => void;
 };
 
 // Phones show the price below the name instead
 const fromTablet = { display: { xs: "none", md: "table-cell" } };
-
-// As many buttons next to each other as there is room for, with all columns in sight
-const actionGrid = {
-  display: "inline-grid",
-  gridTemplateColumns: { xs: "auto", sm: "repeat(2, auto)" },
-  "@media (min-width: 1320px)": { gridTemplateColumns: "repeat(4, auto)" },
-};
 
 export default function ProductTable({
   products,
@@ -63,7 +68,12 @@ export default function ProductTable({
   onDelete,
   onHistory,
   onRestore,
+  onStatus,
 }: Props) {
+  const [menu, setMenu] = useState<{
+    anchor: HTMLElement;
+    product: IAdminProduct;
+  }>();
   const pageIds = products.map((x) => x.id);
   const tickedHere = pageIds.filter((id) => selected.includes(id)).length;
   const isPageTicked = tickedHere === pageIds.length;
@@ -89,8 +99,55 @@ export default function ProductTable({
     );
   };
 
+  const renderMenu = ({ anchor, product }: NonNullable<typeof menu>) => {
+    const isLive = product.status === "Live";
+    const items = [
+      {
+        label: isLive ? "Hide from the shop" : "Put in the shop now",
+        icon: isLive ? VisibilityOff : Storefront,
+        action: () => onStatus(product, isLive ? "Draft" : "Live"),
+      },
+      { label: "Stock history", icon: History, action: () => onHistory(product) },
+      { label: "Duplicate", icon: ContentCopy, action: () => onDuplicate(product) },
+      { label: "Delete", icon: DeleteOutline, action: () => onDelete(product) },
+    ];
+
+    return (
+      <Menu
+        open
+        anchorEl={anchor}
+        onClose={() => setMenu(undefined)}
+      >
+        <MenuItem
+          component={Link}
+          to={`/preview/${product.id}`}
+        >
+          <ListItemIcon>
+            <Visibility fontSize="small" />
+          </ListItemIcon>
+          See as a customer
+        </MenuItem>
+        {items.map(({ label, icon: Icon, action }) => (
+          <MenuItem
+            key={label}
+            onClick={() => {
+              setMenu(undefined);
+              action();
+            }}
+          >
+            <ListItemIcon>
+              <Icon fontSize="small" />
+            </ListItemIcon>
+            {label}
+          </MenuItem>
+        ))}
+      </Menu>
+    );
+  };
+
   return (
     <TableContainer>
+      {menu && renderMenu(menu)}
       <Table
         sx={{
           "& td, & th": { borderColor: "divider", px: { xs: 1, sm: 2 } },
@@ -136,7 +193,8 @@ export default function ProductTable({
         <TableBody>
           {products.map((product) => {
             const { id, name, price, costPrice, isDeleted } = product;
-            const profit = costPrice === null ? null : price - costPrice;
+            const currentPrice = getCurrentPrice(product);
+            const profit = costPrice === null ? null : currentPrice - costPrice;
 
             return (
               <TableRow
@@ -168,6 +226,17 @@ export default function ProductTable({
                       >
                         {product.brand}, {product.type}
                       </Typography>
+                      {product.status !== "Live" && (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={describeStatus(
+                            product.status,
+                            product.publishAt,
+                          )}
+                          sx={{ mt: 0.5, fontWeight: 700 }}
+                        />
+                      )}
                       <Box sx={{ display: { md: "none" } }}>
                         {isDeleted ? (
                           currencyFormat(price)
@@ -205,7 +274,7 @@ export default function ProductTable({
                     ...(profit !== null && profit < 0 && { color: "error.main" }),
                   }}
                 >
-                  {profit !== null && `${Math.round((profit / price) * 100)}%`}
+                  {profit !== null && `${Math.round((profit / currentPrice) * 100)}%`}
                 </TableCell>
                 <TableCell>
                   {isDeleted ? (
@@ -225,7 +294,7 @@ export default function ProductTable({
                       Restore
                     </Button>
                   ) : (
-                    <Box sx={actionGrid}>
+                    <Box sx={{ whiteSpace: { sm: "nowrap" } }}>
                       <Tooltip title="Edit">
                         <IconButton
                           aria-label={`Edit ${name}`}
@@ -234,28 +303,15 @@ export default function ProductTable({
                           <Edit />
                         </IconButton>
                       </Tooltip>
-                      <Tooltip title="Stock history">
+                      <Tooltip title="More">
                         <IconButton
-                          aria-label={`Stock history of ${name}`}
-                          onClick={() => onHistory(product)}
+                          aria-label={`More for ${name}`}
+                          aria-haspopup="menu"
+                          onClick={(e) =>
+                            setMenu({ anchor: e.currentTarget, product })
+                          }
                         >
-                          <History />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Duplicate">
-                        <IconButton
-                          aria-label={`Duplicate ${name}`}
-                          onClick={() => onDuplicate(product)}
-                        >
-                          <ContentCopy />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Delete">
-                        <IconButton
-                          aria-label={`Delete ${name}`}
-                          onClick={() => onDelete(product)}
-                        >
-                          <DeleteOutline />
+                          <MoreVert />
                         </IconButton>
                       </Tooltip>
                     </Box>

@@ -32,8 +32,7 @@ import {
 } from "../../../lib/productChanges";
 import { LOW_STOCK } from "../../../lib/stock";
 import { withReason } from "../../../lib/stockReasons";
-import { useFetchFiltersQuery } from "../../catalog/catalogApi";
-import { useFetchAllProductsQuery } from "../adminApi";
+import { useFetchAllProductsQuery, useFetchProductFiltersQuery } from "../adminApi";
 import { allProducts } from "./allProducts";
 import ReasonSelect from "./ReasonSelect";
 import ReviewList from "./ReviewList";
@@ -45,7 +44,7 @@ type Props = {
   onClose: () => void;
 };
 
-type AmountField = "price" | "costPrice" | "stock" | "lowStockLevel";
+type AmountField = "price" | "sale" | "costPrice" | "stock" | "lowStockLevel";
 type ActionOption = { value: AmountAction; label: string };
 
 const moneyActions: ActionOption[] = [
@@ -55,6 +54,14 @@ const moneyActions: ActionOption[] = [
   { value: "downPercent", label: "Decrease by %" },
   { value: "up", label: "Increase by $" },
   { value: "down", label: "Decrease by $" },
+];
+
+const saleActions: ActionOption[] = [
+  { value: "keep", label: "Don't change" },
+  { value: "downPercent", label: "% off the price" },
+  { value: "down", label: "$ off the price" },
+  { value: "set", label: "Set to $" },
+  { value: "clear", label: "End the sale" },
 ];
 
 const stockActions: ActionOption[] = [
@@ -78,6 +85,7 @@ const amountFields: {
   actions: ActionOption[];
 }[] = [
   { key: "price", label: "Price", actions: moneyActions },
+  { key: "sale", label: "Sale", actions: saleActions },
   { key: "costPrice", label: "Cost price", actions: moneyActions },
   { key: "stock", label: "Stock", actions: stockActions },
   { key: "lowStockLevel", label: "Low-stock level", actions: levelActions },
@@ -90,7 +98,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
     allProducts,
     { refetchOnMountOrArgChange: true },
   );
-  const { data: filters } = useFetchFiltersQuery();
+  const { data: filters } = useFetchProductFiltersQuery();
   const { save, isSaving } = useSaveChanges();
   const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("sm"));
 
@@ -137,7 +145,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
           onChange={(e) =>
             setEdit({
               ...edit,
-              [key]: { amount, action: e.target.value as AmountAction },
+              [key]: { ...edit[key], action: e.target.value as AmountAction },
             })
           }
           sx={{ flex: "1 1 0" }}
@@ -156,7 +164,7 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
           value={amount}
           disabled={!needsAmount(action)}
           onChange={(e) =>
-            setEdit({ ...edit, [key]: { action, amount: e.target.value } })
+            setEdit({ ...edit, [key]: { ...edit[key], amount: e.target.value } })
           }
           error={!!problem}
           helperText={problem}
@@ -192,6 +200,23 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
           }}
         />
       )}
+      sx={{ flex: "1 1 0" }}
+    />
+  );
+
+  const renderDate = (
+    label: string,
+    value: string,
+    onChange: (value: string) => void,
+    helperText?: string,
+  ) => (
+    <TextField
+      type="datetime-local"
+      label={label}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      helperText={helperText}
+      slotProps={{ inputLabel: { shrink: true } }}
       sx={{ flex: "1 1 0" }}
     />
   );
@@ -263,17 +288,54 @@ export default function BulkEditDialog({ ids, onSaved, onClose }: Props) {
       </DialogTitle>
       <DialogContent>
         <Box sx={{ display: "grid", gap: 2, pt: 1, mb: 3 }}>
-          {amountFields.slice(0, 3).map(renderAmount)}
+          {amountFields.slice(0, 2).map(renderAmount)}
+          {needsAmount(edit.sale.action) && (
+            <Box sx={{ display: "flex", gap: 1.5 }}>
+              {renderDate(
+                "Sale starts",
+                edit.sale.start,
+                (start) => setEdit({ ...edit, sale: { ...edit.sale, start } }),
+                "Empty means at once.",
+              )}
+              {renderDate(
+                "Sale ends",
+                edit.sale.end,
+                (end) => setEdit({ ...edit, sale: { ...edit.sale, end } }),
+                "Empty means until you end it.",
+              )}
+            </Box>
+          )}
+          {amountFields.slice(2, 4).map(renderAmount)}
           {edit.stock.action !== "keep" && (
             <ReasonSelect
               value={reason}
               onReasonChange={setReason}
             />
           )}
-          {amountFields.slice(3).map(renderAmount)}
+          {amountFields.slice(4).map(renderAmount)}
           <Box sx={{ display: "flex", gap: 1.5 }}>
             {renderName("brand", "Brand", filters?.brands)}
             {renderName("type", "Type", filters?.types)}
+          </Box>
+          <Box sx={{ display: "flex", gap: 1.5 }}>
+            <TextField
+              select
+              label="Status"
+              value={edit.status || "keep"}
+              onChange={({ target: { value } }) =>
+                setEdit({ ...edit, status: value === "keep" ? "" : value })
+              }
+              sx={{ flex: "1 1 0" }}
+            >
+              <MenuItem value="keep">Don't change</MenuItem>
+              <MenuItem value="Live">In the shop</MenuItem>
+              <MenuItem value="Draft">Draft</MenuItem>
+              <MenuItem value="Scheduled">In the shop from a date</MenuItem>
+            </TextField>
+            {edit.status === "Scheduled" &&
+              renderDate("Goes into the shop", edit.publishAt, (publishAt) =>
+                setEdit({ ...edit, publishAt }),
+              )}
           </Box>
         </Box>
         {renderReview()}

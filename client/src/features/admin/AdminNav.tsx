@@ -1,6 +1,7 @@
 import {
   AddShoppingCart,
   GroupOutlined,
+  HomeOutlined,
   InsertChartOutlined,
   Inventory2Outlined,
   LocalShippingOutlined,
@@ -86,6 +87,14 @@ export default function AdminNav({ onNavigate }: Props) {
           label: "Reorder",
           to: "/admin/reorder",
           icon: AddShoppingCart,
+          search: "",
+          count: 0,
+          countLabel: "",
+        },
+        {
+          label: "Home page",
+          to: "/admin/home",
+          icon: HomeOutlined,
           search: "",
           count: 0,
           countLabel: "",

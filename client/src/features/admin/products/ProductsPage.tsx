@@ -14,9 +14,9 @@ import { downloadCsv } from "../../../lib/csv";
 import { useUrlFilters } from "../../../lib/hooks/useUrlFilters";
 import { countProducts } from "../../../lib/productChanges";
 import { toSheet } from "../../../lib/productSheet";
-import { useFetchFiltersQuery } from "../../catalog/catalogApi";
 import {
   useFetchAdminProductsQuery,
+  useFetchProductFiltersQuery,
   useLazyFetchAllProductsQuery,
 } from "../adminApi";
 import PageHeader from "../components/PageHeader";
@@ -39,7 +39,15 @@ const defaults = {
   sort: "name",
 };
 
-const views: ProductView[] = ["All", "Low", "Out", "NoCost", "Deleted"];
+const views: ProductView[] = [
+  "All",
+  "Sale",
+  "Draft",
+  "Low",
+  "Out",
+  "NoCost",
+  "Deleted",
+];
 
 const withAll = (label: string, items: string[] = []) => [
   { value: "", label },
@@ -64,7 +72,7 @@ export default function ProductsPage() {
       { ...listed, pageNumber, pageSize: PAGE_SIZE },
       { refetchOnMountOrArgChange: true },
     );
-  const { data: options } = useFetchFiltersQuery();
+  const { data: options } = useFetchProductFiltersQuery();
   const { remove, restore } = useProductRemoval();
 
   // The product is kept while the panel or dialog closes, so its text doesn't jump
@@ -122,10 +130,18 @@ export default function ProductsPage() {
     const count = selected.length;
     const isSaved = await save(
       selected.map((id) => ({ id, isDeleted })),
-      `${countProducts(count)} ${count === 1 ? "is" : "are"} ${isDeleted ? "deleted" : "back in the shop"}`,
+      `${countProducts(count)} ${count === 1 ? "is" : "are"} ${isDeleted ? "deleted" : "restored"}`,
     );
     if (isSaved) setSelected([]);
   };
+
+  const setStatus = (product: IAdminProduct, status: "Live" | "Draft") =>
+    save(
+      [{ id: product.id, status }],
+      status === "Live"
+        ? `${product.name} is now in the shop`
+        : `${product.name} is hidden, as a draft`,
+    );
 
   // Deleting the last product of the last page leaves that page empty
   const totalPages = currentData?.pagination.totalPages ?? 0;
@@ -136,6 +152,8 @@ export default function ProductsPage() {
   const counts = data?.counts;
   const viewOptions: { value: ProductView; label: string }[] = [
     { value: "All", label: `All ${counts?.all ?? ""}` },
+    { value: "Sale", label: `On sale ${counts?.sale ?? ""}` },
+    { value: "Draft", label: `Drafts ${counts?.draft ?? ""}` },
     { value: "Low", label: `Low stock ${counts?.low ?? ""}` },
     { value: "Out", label: `Out of stock ${counts?.out ?? ""}` },
     { value: "NoCost", label: `No cost price ${counts?.noCost ?? ""}` },
@@ -195,6 +213,7 @@ export default function ProductsPage() {
             onDelete={(product) => setDeletion({ open: true, product })}
             onHistory={(product) => setHistory({ open: true, product })}
             onRestore={restore}
+            onStatus={setStatus}
           />
         <Box sx={{ display: "flow-root", px: { xs: 2, sm: 3 } }}>
           <AppPagination

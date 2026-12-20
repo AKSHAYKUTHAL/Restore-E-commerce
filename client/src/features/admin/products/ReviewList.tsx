@@ -68,12 +68,14 @@ export default function ReviewList({ reviews }: Props) {
               sx={atMostThreeLines}
             >
               {label}:{" "}
-              <Box
-                component="span"
-                sx={{ color: "text.secondary" }}
-              >
-                {from} →
-              </Box>{" "}
+              {from !== undefined && (
+                <Box
+                  component="span"
+                  sx={{ color: "text.secondary" }}
+                >
+                  {from} →{" "}
+                </Box>
+              )}
               <strong>{to}</strong>
               {note && ` (${note})`}
             </Typography>

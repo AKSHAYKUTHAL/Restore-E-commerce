@@ -6,6 +6,7 @@ const initialState: ProductParams = {
   pageSize: 8,
   types: [],
   brands: [],
+  onSale: false,
   searchTerm: "",
   orderBy: "name",
 };
@@ -32,6 +33,10 @@ export const catalogSlice = createSlice({
       state.brands = action.payload;
       state.pageNumber = 1;
     },
+    setOnSale(state, action) {
+      state.onSale = action.payload;
+      state.pageNumber = 1;
+    },
     setSearchTerm(state, action) {
       state.searchTerm = action.payload;
       state.pageNumber = 1;
@@ -48,6 +53,7 @@ export const {
   setOrderBy,
   setTypes,
   setBrands,
+  setOnSale,
   setSearchTerm,
   resetParams,
 } = catalogSlice.actions;

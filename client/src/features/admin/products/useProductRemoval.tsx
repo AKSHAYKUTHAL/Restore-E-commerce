@@ -11,7 +11,7 @@ export function useProductRemoval() {
   const restore = async ({ id, name }: IAdminProduct) => {
     try {
       await restoreProduct(id).unwrap();
-      toast.success(`${name} is back in the shop`);
+      toast.success(`${name} is restored`);
     } catch {
       // The API's message is already shown
     }

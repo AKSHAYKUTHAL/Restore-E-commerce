@@ -1,0 +1,2 @@
+﻿Name,Brand,Type,Price,Sale price,Sale starts,Sale ends,Cost price,Low-stock level,Status,Publish on,Photos,Description,Stock
+Example Midnight Board,React,Boards,199.00,169.00,,2027-01-31 23:59,105.00,10,Draft,,/images/products/sb-react1.png | /images/products/sb-react1-close1.webp,"A draft to try adding products with a file. Change the text and photos, or delete it.",5

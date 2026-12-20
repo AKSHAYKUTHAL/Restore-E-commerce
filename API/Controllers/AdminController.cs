@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using API.Data;
 using API.DTOs;
 using API.Entities.OrderAggregate;
@@ -21,6 +22,7 @@ public class AdminController(
     AnalyticsService analytics,
     OrdersService orders,
     PaymentsService payments,
+    BulkProductsService bulkProducts,
     ILogger<AdminController> logger
 ) : BaseApiController
 {
@@ -52,18 +54,23 @@ public class AdminController(
             .Search(productParams.SearchTerm)
             .Filter(productParams.Brands, productParams.Types);
 
-        var available = matching.NotDeleted();
+        var now = DateTime.UtcNow;
 
         var counts = new ProductCountsDto(
-            await available.CountAsync(),
-            await available.LowStock().CountAsync(),
-            await available.OutOfStock().CountAsync(),
-            await available.WithoutCost().CountAsync(),
-            await matching.CountAsync(x => x.IsDeleted)
+            await matching.InView(ProductView.All, now).CountAsync(),
+            await matching.InView(ProductView.Sale, now).CountAsync(),
+            await matching.InView(ProductView.Draft, now).CountAsync(),
+            await matching.InView(ProductView.Low, now).CountAsync(),
+            await matching.InView(ProductView.Out, now).CountAsync(),
+            await matching.InView(ProductView.NoCost, now).CountAsync(),
+            await matching.InView(ProductView.Deleted, now).CountAsync()
         );
 
         var page = await PagedList<AdminProductDto>.ToPagedList(
-            matching.InView(productParams.View).Sort(productParams.OrderBy).ProjectToAdminDto(),
+            matching
+                .InView(productParams.View, now)
+                .Sort(productParams.OrderBy)
+                .ProjectToAdminDto(now),
             productParams.PageNumber,
             productParams.PageSize
         );
@@ -75,15 +82,52 @@ public class AdminController(
     [HttpGet("products/all")]
     public async Task<ActionResult<List<AdminProductDto>>> GetAllProducts(
         [FromQuery] AdminProductParams productParams
-    ) =>
-        await context
+    )
+    {
+        var now = DateTime.UtcNow;
+
+        return await context
             .Products.AsNoTracking()
             .Search(productParams.SearchTerm)
             .Filter(productParams.Brands, productParams.Types)
-            .InView(productParams.View)
+            .InView(productParams.View, now)
             .Sort(productParams.OrderBy)
-            .ProjectToAdminDto()
+            .ProjectToAdminDto(now)
             .ToListAsync();
+    }
+
+    // Also the brands and types that only drafts have
+    [HttpGet("products/filters")]
+    public async Task<ActionResult<ProductFiltersDto>> GetProductFilters() =>
+        await context.Products.NotDeleted().GetFilters(DateTime.UtcNow);
+
+    /// <summary>A product as shoppers will see it, also when it is still a draft.</summary>
+    [HttpGet("products/{id:int}/preview")]
+    public async Task<ActionResult<ProductDto>> GetPreview(int id)
+    {
+        var product = await context
+            .Products.NotDeleted()
+            .Where(x => x.Id == id)
+            .ProjectToDto(DateTime.UtcNow)
+            .FirstOrDefaultAsync();
+
+        return product == null ? NotFound() : product;
+    }
+
+    /// <summary>The products that are chosen for the home page, in order.</summary>
+    [HttpGet("home-products")]
+    public async Task<ActionResult<List<AdminProductDto>>> GetHomeProducts() =>
+        await context
+            .Products.AsNoTracking()
+            .NotDeleted()
+            .Where(x => x.HomePosition != null)
+            .OrderBy(x => x.HomePosition)
+            .ProjectToAdminDto(DateTime.UtcNow)
+            .ToListAsync();
+
+    [HttpPut("home-products")]
+    public async Task<ActionResult> SetHomeProducts([MaxLength(12)] List<int> ids) =>
+        ToResult(await bulkProducts.SetHomeProducts(ids));
 
     [HttpGet("products/{id:int}/stock-history")]
     public async Task<ActionResult<StockHistoryDto>> GetStockHistory(

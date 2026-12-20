@@ -1,20 +1,12 @@
 import { ArrowBack, ArrowForward } from "@mui/icons-material";
 import { Box, IconButton, Typography } from "@mui/material";
 import { useRef } from "react";
-import { useFetchProductsQuery } from "../catalog/catalogApi";
+import { useFetchHomeProductsQuery } from "../catalog/catalogApi";
 import ProductCard from "../catalog/ProductCard";
 import ProductCardSkeleton from "../catalog/ProductCardSkeleton";
 
-const topOfTheRange = {
-  orderBy: "priceDesc",
-  types: [],
-  brands: [],
-  pageNumber: 1,
-  pageSize: 8,
-};
-
 export default function FeaturedRail() {
-  const { data, isLoading } = useFetchProductsQuery(topOfTheRange);
+  const { data, isLoading } = useFetchHomeProductsQuery();
   const rail = useRef<HTMLDivElement>(null);
 
   const scroll = (direction: 1 | -1) =>
@@ -23,7 +15,7 @@ export default function FeaturedRail() {
       behavior: "smooth",
     });
 
-  if (!isLoading && !data?.items.length) return null;
+  if (!isLoading && !data?.products.length) return null;
 
   return (
     <section>
@@ -32,7 +24,7 @@ export default function FeaturedRail() {
           variant="h2"
           sx={{ flexGrow: 1 }}
         >
-          Top of the range
+          {data?.isChosen ? "Our favourites" : "Top of the range"}
         </Typography>
         <IconButton
           aria-label="Previous products"
@@ -52,7 +44,7 @@ export default function FeaturedRail() {
         ref={rail}
       >
         {data
-          ? data.items.map((product) => (
+          ? data.products.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}

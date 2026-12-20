@@ -1,4 +1,5 @@
 using API.Entities;
+using API.Extensions;
 using Stripe;
 
 namespace API.Services;
@@ -14,7 +15,8 @@ public class PaymentsService(IStripeClient stripe)
     /// </summary>
     public async Task<PaymentIntent> CreateOrUpdatePaymentIntent(Cart cart)
     {
-        var subtotal = cart.Items.Sum(x => x.Quantity * x.Product.Price);
+        var now = DateTime.UtcNow;
+        var subtotal = cart.Items.Sum(x => x.Quantity * x.Product.GetPrice(now));
         var deliveryFee = subtotal > 10000 ? 0 : 500;
         var total = subtotal - DiscountService.CalculateDiscount(cart.Coupon, subtotal) + deliveryFee;
 

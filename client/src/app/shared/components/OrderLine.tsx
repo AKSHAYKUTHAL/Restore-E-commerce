@@ -1,9 +1,16 @@
 import { Box, Typography } from "@mui/material";
-import { currencyFormat } from "../../../lib/util";
+import PriceLabel from "./PriceLabel";
 import ProductPhoto from "./ProductPhoto";
 
 type Props = {
-  item: { name: string; pictureUrl: string; price: number; quantity: number };
+  item: {
+    name: string;
+    pictureUrl: string;
+    price: number;
+    // Only during a sale
+    originalPrice?: number | null;
+    quantity: number;
+  };
   // A problem with this item, such as "Out of stock"
   problem?: string;
 };
@@ -38,8 +45,13 @@ export default function OrderLine({ item, problem }: Props) {
           </Typography>
         )}
       </Box>
-      <Typography sx={{ fontWeight: 700 }}>
-        {currencyFormat(item.price * item.quantity)}
+      <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
+        <PriceLabel
+          price={item.price * item.quantity}
+          originalPrice={
+            item.originalPrice && item.originalPrice * item.quantity
+          }
+        />
       </Typography>
     </Box>
   );

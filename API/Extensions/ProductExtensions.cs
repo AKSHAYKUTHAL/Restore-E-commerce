@@ -1,6 +1,8 @@
+using System.Linq.Expressions;
 using API.DTOs;
 using API.Entities;
 using API.RequestHelpers;
+using Microsoft.EntityFrameworkCore;
 
 namespace API.Extensions;
 
@@ -26,12 +28,36 @@ public static class ProductExtensions
     public static IQueryable<Product> WithoutCost(this IQueryable<Product> query) =>
         query.Where(x => x.CostPrice == null);
 
-    public static IQueryable<Product> InView(this IQueryable<Product> query, ProductView view) =>
+    public static IQueryable<Product> NotDeleted(this IQueryable<Product> query) =>
+        query.Where(x => !x.IsDeleted);
+
+    // In the shop, or going there at a planned time
+    public static IQueryable<Product> Published(this IQueryable<Product> query) =>
+        query.Where(x => !x.IsDeleted && !x.IsDraft);
+
+    // What shoppers see
+    public static IQueryable<Product> InShop(this IQueryable<Product> query, DateTime now) =>
+        query.Published().Where(x => x.PublishedAt == null || x.PublishedAt <= now);
+
+    public static IQueryable<Product> OnSale(this IQueryable<Product> query, DateTime now) =>
+        query.WithSale(now).Where(x => x.SaleStart == null || x.SaleStart <= now);
+
+    // Also sales that haven't started yet
+    public static IQueryable<Product> WithSale(this IQueryable<Product> query, DateTime now) =>
+        query.Where(x => x.SalePrice != null && (x.SaleEnd == null || x.SaleEnd > now));
+
+    public static IQueryable<Product> InView(
+        this IQueryable<Product> query,
+        ProductView view,
+        DateTime now
+    ) =>
         view switch
         {
-            ProductView.Low => query.NotDeleted().LowStock(),
-            ProductView.Out => query.NotDeleted().OutOfStock(),
-            ProductView.NoCost => query.NotDeleted().WithoutCost(),
+            ProductView.Sale => query.NotDeleted().WithSale(now),
+            ProductView.Draft => query.NotDeleted().Where(x => x.IsDraft || x.PublishedAt > now),
+            ProductView.Low => query.Published().LowStock(),
+            ProductView.Out => query.Published().OutOfStock(),
+            ProductView.NoCost => query.Published().WithoutCost(),
             ProductView.Deleted => query.Where(x => x.IsDeleted),
             _ => query.NotDeleted(),
         };
@@ -40,33 +66,113 @@ public static class ProductExtensions
     public static int ApplyStockChange(int current, int wanted, int loaded) =>
         Math.Max(current + wanted - loaded, 0);
 
-    public static IQueryable<AdminProductDto> ProjectToAdminDto(this IQueryable<Product> query) =>
-        query.Select(x => new AdminProductDto
-        {
-            Id = x.Id,
-            Name = x.Name,
-            Description = x.Description,
-            Price = x.Price,
-            CostPrice = x.CostPrice,
-            PictureUrl = x.PictureUrl,
-            Type = x.Type,
-            Brand = x.Brand,
-            QuantityInStock = x.QuantityInStock,
-            LowStockLevel = x.LowStockLevel,
-            IsDeleted = x.IsDeleted,
-        });
-
-    public static IQueryable<Product> NotDeleted(this IQueryable<Product> query)
+    public static IQueryable<ProductDto> ProjectToDto(
+        this IQueryable<Product> query,
+        DateTime now
+    )
     {
-        return query.Where(x => !x.IsDeleted);
+        var newSince = now.AddDays(-ProductRules.DaysNew);
+
+        return query
+            .Select(x => new
+            {
+                Product = x,
+                IsOnSale = x.SalePrice != null
+                    && (x.SaleStart == null || x.SaleStart <= now)
+                    && (x.SaleEnd == null || x.SaleEnd > now),
+            })
+            .Select(x => new ProductDto
+            {
+                Id = x.Product.Id,
+                Name = x.Product.Name,
+                Description = x.Product.Description,
+                Price = x.IsOnSale ? x.Product.SalePrice!.Value : x.Product.Price,
+                OriginalPrice = x.IsOnSale ? x.Product.Price : null,
+                SaleEnd = x.IsOnSale ? x.Product.SaleEnd : null,
+                PictureUrl = x.Product.PictureUrl,
+                MorePhotos = x
+                    .Product.MorePhotos.OrderBy(photo => photo.Position)
+                    .Select(photo => photo.Url)
+                    .ToList(),
+                Type = x.Product.Type,
+                Brand = x.Product.Brand,
+                QuantityInStock = x.Product.QuantityInStock,
+                IsNew = x.Product.PublishedAt != null && x.Product.PublishedAt > newSince,
+            });
     }
 
-    public static IQueryable<Product> Sort(this IQueryable<Product> query, string? orderBy)
+    public static IQueryable<AdminProductDto> ProjectToAdminDto(
+        this IQueryable<Product> query,
+        DateTime now
+    ) =>
+        query
+            .Select(x => new
+            {
+                Product = x,
+                HasSale = x.SalePrice != null && (x.SaleEnd == null || x.SaleEnd > now),
+            })
+            .Select(x => new AdminProductDto
+            {
+                Id = x.Product.Id,
+                Name = x.Product.Name,
+                Description = x.Product.Description,
+                Price = x.Product.Price,
+                SalePrice = x.HasSale ? x.Product.SalePrice : null,
+                SaleStart = x.HasSale ? x.Product.SaleStart : null,
+                SaleEnd = x.HasSale ? x.Product.SaleEnd : null,
+                IsOnSale =
+                    x.HasSale && (x.Product.SaleStart == null || x.Product.SaleStart <= now),
+                CostPrice = x.Product.CostPrice,
+                PictureUrl = x.Product.PictureUrl,
+                MorePhotos = x
+                    .Product.MorePhotos.OrderBy(photo => photo.Position)
+                    .Select(photo => photo.Url)
+                    .ToList(),
+                Type = x.Product.Type,
+                Brand = x.Product.Brand,
+                QuantityInStock = x.Product.QuantityInStock,
+                LowStockLevel = x.Product.LowStockLevel,
+                Status =
+                    x.Product.IsDraft ? ProductStatus.Draft
+                    : x.Product.PublishedAt != null && x.Product.PublishedAt > now
+                        ? ProductStatus.Scheduled
+                    : ProductStatus.Live,
+                PublishAt =
+                    !x.Product.IsDraft
+                    && x.Product.PublishedAt != null
+                    && x.Product.PublishedAt > now
+                        ? x.Product.PublishedAt
+                        : null,
+                IsDeleted = x.Product.IsDeleted,
+            });
+
+    /// <param name="salesAt">For shoppers: sorts by what things cost at this time.</param>
+    public static IQueryable<Product> Sort(
+        this IQueryable<Product> query,
+        string? orderBy,
+        DateTime? salesAt = null
+    )
     {
+        // Products without a date are the oldest
+        if (orderBy == "newest")
+            return query
+                .OrderByDescending(x => x.PublishedAt != null)
+                .ThenByDescending(x => x.PublishedAt)
+                .ThenByDescending(x => x.Id);
+
+        Expression<Func<Product, long>> price = salesAt is { } now
+            ? x =>
+                x.SalePrice != null
+                && (x.SaleStart == null || x.SaleStart <= now)
+                && (x.SaleEnd == null || x.SaleEnd > now)
+                    ? x.SalePrice.Value
+                    : x.Price
+            : x => x.Price;
+
         var sorted = orderBy switch
         {
-            "price" => query.OrderBy(x => x.Price),
-            "priceDesc" => query.OrderByDescending(x => x.Price),
+            "price" => query.OrderBy(price),
+            "priceDesc" => query.OrderByDescending(price),
             "stock" => query.OrderBy(x => x.QuantityInStock),
             "stockDesc" => query.OrderByDescending(x => x.QuantityInStock),
             "nameDesc" => query.OrderByDescending(x => x.Name),
@@ -76,6 +182,16 @@ public static class ProductExtensions
         // Without a fixed order for equal values, a product can show up on two pages
         return sorted.ThenBy(x => x.Id);
     }
+
+    public static async Task<ProductFiltersDto> GetFilters(
+        this IQueryable<Product> query,
+        DateTime now
+    ) =>
+        new(
+            await query.Select(x => x.Brand).Distinct().ToListAsync(),
+            await query.Select(x => x.Type).Distinct().ToListAsync(),
+            await query.OnSale(now).AnyAsync()
+        );
 
     public static IQueryable<Product> Search(this IQueryable<Product> query, string? searchTerm)
     {

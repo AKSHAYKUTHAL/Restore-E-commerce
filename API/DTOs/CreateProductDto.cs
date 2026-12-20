@@ -1,5 +1,5 @@
-using System;
 using System.ComponentModel.DataAnnotations;
+using API.Entities;
 
 namespace API.DTOs;
 
@@ -18,13 +18,21 @@ public class CreateProductDto
     [CostPriceRange]
     public long? CostPrice { get; set; }
 
-    // Either a new photo, or the product to take it from
-    public IFormFile? File { get; set; }
+    [SalePriceRange]
+    public long? SalePrice { get; set; }
 
-    public int? CopyPhotoFrom { get; set; }
+    public DateTime? SaleStart { get; set; }
 
-    // [Required]
-    // public required string PictureUrl { get; set; } = string.Empty;
+    public DateTime? SaleEnd { get; set; }
+
+    // All photos in order, the main one first: "new" for the next one of Files, or else the
+    // link of a photo the product already has
+    public List<string> Photos { get; set; } = [];
+
+    public List<IFormFile> Files { get; set; } = [];
+
+    // For a copy: the product whose photos can be used
+    public int? CopyPhotosFrom { get; set; }
 
     [Required]
     [StringLength(50)]
@@ -42,4 +50,9 @@ public class CreateProductDto
 
     [LowStockLevelRange]
     public int? LowStockLevel { get; set; }
+
+    public ProductStatus Status { get; set; }
+
+    // Only for scheduled products
+    public DateTime? PublishAt { get; set; }
 }

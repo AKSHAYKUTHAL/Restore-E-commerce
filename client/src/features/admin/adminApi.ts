@@ -18,7 +18,7 @@ import type {
   ReorderList,
   StockHistory,
 } from "../../app/models/admin";
-import type { IProduct } from "../../app/models/product";
+import type { IProduct, ProductFilters } from "../../app/models/product";
 import { filterEmptyValues } from "../../lib/util";
 import { catalogApi } from "../catalog/catalogApi";
 
@@ -87,6 +87,24 @@ export const adminApi = createApi({
       }),
       providesTags: ["Products"],
     }),
+    // Also the brands and types that only drafts have
+    fetchProductFilters: builder.query<ProductFilters, void>({
+      query: () => "admin/products/filters",
+      providesTags: ["Products"],
+    }),
+    fetchPreview: builder.query<IProduct, number>({
+      query: (id) => `admin/products/${id}/preview`,
+      providesTags: ["Products"],
+    }),
+    fetchHomeProducts: builder.query<IAdminProduct[], void>({
+      query: () => "admin/home-products",
+      providesTags: ["Products"],
+    }),
+    saveHomeProducts: builder.mutation<void, number[]>({
+      query: (body) => ({ url: "admin/home-products", method: "PUT", body }),
+      onQueryStarted: refreshShop,
+      invalidatesTags: ["Products"],
+    }),
     fetchStockHistory: builder.query<
       StockHistory,
       { id: number; pageNumber: number; pageSize: number }
@@ -151,7 +169,7 @@ export const adminApi = createApi({
       onQueryStarted: refreshShop,
       invalidatesTags: ["Orders", "Products"],
     }),
-    createProduct: builder.mutation<IProduct, FormData>({
+    createProduct: builder.mutation<{ id: number }, FormData>({
       query: (data) => ({ url: "products", method: "POST", body: data }),
       onQueryStarted: refreshShop,
       invalidatesTags: ["Products"],
@@ -226,6 +244,10 @@ export const {
   useFetchAdminProductsQuery,
   useFetchAllProductsQuery,
   useLazyFetchAllProductsQuery,
+  useFetchProductFiltersQuery,
+  useFetchPreviewQuery,
+  useFetchHomeProductsQuery,
+  useSaveHomeProductsMutation,
   useFetchStockHistoryQuery,
   useFetchReorderListQuery,
   useFetchAdminOrdersQuery,

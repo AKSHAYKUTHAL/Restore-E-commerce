@@ -16,6 +16,7 @@ export class Item {
     this.productId = product.id;
     this.name = product.name;
     this.price = product.price;
+    this.originalPrice = product.originalPrice;
     this.pictureUrl = product.pictureUrl;
     this.brand = product.brand;
     this.type = product.type;
@@ -26,12 +27,15 @@ export class Item {
   productId: number;
   name: string;
   price: number;
+  // Only during a sale
+  originalPrice?: number | null;
   pictureUrl: string;
   brand: string;
   type: string;
   quantity: number;
   quantityInStock: number;
-  isDeleted?: boolean;
+  // Deleted, or taken out of the shop
+  isUnavailable?: boolean;
 }
 
 export interface ICoupon {

@@ -19,8 +19,10 @@ import AdminLayout from "../../features/admin/AdminLayout";
 import CustomersPage from "../../features/admin/analytics/CustomersPage";
 import OverviewPage from "../../features/admin/analytics/OverviewPage";
 import ProductSalesPage from "../../features/admin/analytics/ProductSalesPage";
+import HomeProductsPage from "../../features/admin/home/HomeProductsPage";
 import AdminOrderPage from "../../features/admin/orders/AdminOrderPage";
 import AdminOrdersPage from "../../features/admin/orders/AdminOrdersPage";
+import PreviewPage from "../../features/admin/products/PreviewPage";
 import ProductsPage from "../../features/admin/products/ProductsPage";
 import ReorderPage from "../../features/admin/reorder/ReorderPage";
 
@@ -51,11 +53,17 @@ export const router = createBrowserRouter([
               { path: "customers", element: <CustomersPage /> },
               { path: "products", element: <ProductsPage /> },
               { path: "reorder", element: <ReorderPage /> },
+              { path: "home", element: <HomeProductsPage /> },
               { path: "orders", element: <AdminOrdersPage /> },
               { path: "orders/:id", element: <AdminOrderPage /> },
             ],
           },
         ],
+      },
+      // In the frame of the shop, to look the same as for customers
+      {
+        element: <RequiredAuth adminOnly />,
+        children: [{ path: "preview/:id", element: <PreviewPage /> }],
       },
       // The old address, for bookmarks
       {

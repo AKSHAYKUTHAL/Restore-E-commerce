@@ -6,6 +6,8 @@ namespace API.RequestHelpers;
 public enum ProductView
 {
     All,
+    Sale,
+    Draft,
     Low,
     Out,
     NoCost,

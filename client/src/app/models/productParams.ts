@@ -3,6 +3,7 @@ export type ProductParams = {
   searchTerm?: string;
   types: string[];
   brands: string[];
+  onSale: boolean;
   pageNumber: number;
   pageSize: number;
 };

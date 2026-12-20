@@ -21,7 +21,18 @@ public class UpdateProductDto
     [CostPriceRange]
     public long? CostPrice { get; set; }
 
-    public IFormFile? File { get; set; }
+    [SalePriceRange]
+    public long? SalePrice { get; set; }
+
+    public DateTime? SaleStart { get; set; }
+
+    public DateTime? SaleEnd { get; set; }
+
+    // All photos in order, the main one first: "new" for the next one of Files, or else the
+    // link of a photo the product already has
+    public List<string> Photos { get; set; } = [];
+
+    public List<IFormFile> Files { get; set; } = [];
 
     [Required]
     [StringLength(50)]
@@ -45,4 +56,9 @@ public class UpdateProductDto
 
     [LowStockLevelRange]
     public int? LowStockLevel { get; set; }
+
+    public ProductStatus Status { get; set; }
+
+    // Only for scheduled products
+    public DateTime? PublishAt { get; set; }
 }

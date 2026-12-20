@@ -11,19 +11,38 @@ public class AdminProductDto
     public required string Name { get; set; }
     public required string Description { get; set; }
     public long Price { get; set; }
+
+    // Also before the sale starts, but not once it is over
+    public long? SalePrice { get; set; }
+    public DateTime? SaleStart { get; set; }
+    public DateTime? SaleEnd { get; set; }
+    public bool IsOnSale { get; set; }
     public long? CostPrice { get; set; }
     public required string PictureUrl { get; set; }
+    public List<string> MorePhotos { get; set; } = [];
     public required string Type { get; set; }
     public required string Brand { get; set; }
     public int QuantityInStock { get; set; }
 
     // Null means the usual level
     public int? LowStockLevel { get; set; }
+    public ProductStatus Status { get; set; }
+
+    // Only for scheduled products
+    public DateTime? PublishAt { get; set; }
     public bool IsDeleted { get; set; }
 }
 
 /// <summary>How many products each quick view holds.</summary>
-public record ProductCountsDto(int All, int Low, int Out, int NoCost, int Deleted);
+public record ProductCountsDto(
+    int All,
+    int Sale,
+    int Draft,
+    int Low,
+    int Out,
+    int NoCost,
+    int Deleted
+);
 
 public record AdminProductsDto(
     List<AdminProductDto> Items,

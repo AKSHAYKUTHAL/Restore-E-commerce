@@ -20,6 +20,7 @@ const sortOptions = [
   { value: "name", label: "Alphabetical" },
   { value: "priceDesc", label: "Price: high to low" },
   { value: "price", label: "Price: low to high" },
+  { value: "newest", label: "Newest first" },
 ];
 
 export default function Catalog() {
@@ -30,8 +31,9 @@ export default function Catalog() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const dispatch = useAppDispatch();
 
-  const { types, orderBy } = productParams;
-  const title = types.length === 1 ? types[0] : "All gear";
+  const { types, orderBy, onSale } = productParams;
+  const allGear = onSale ? "On sale" : "All gear";
+  const title = types.length === 1 ? types[0] : allGear;
   const filters = filtersData && <Filters filtersData={filtersData} />;
 
   const renderProducts = () => {

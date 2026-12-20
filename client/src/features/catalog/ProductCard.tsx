@@ -3,9 +3,10 @@ import { Box, Chip, IconButton, Typography } from "@mui/material";
 import { useRef, type PointerEvent } from "react";
 import { Link, useViewTransitionState } from "react-router-dom";
 import type { IProduct } from "../../app/models/product";
+import PriceLabel from "../../app/shared/components/PriceLabel";
+import SaleChip from "../../app/shared/components/SaleChip";
 import { flyToCart } from "../../lib/flyToCart";
 import { getStockStatus } from "../../lib/stock";
-import { currencyFormat } from "../../lib/util";
 import { useAddCartItemMutation, useFetchCartQuery } from "../cart/cartApi";
 
 type Props = {
@@ -80,15 +81,39 @@ export default function ProductCard({ product, morph = true }: Props) {
                 : undefined
             }
           />
-          {/* Plenty in stock needs no label */}
-          {status.color !== "success" && (
-            <Chip
-              size="small"
-              label={status.label}
-              color={status.color}
-              sx={{ position: "absolute", top: 12, left: 12, fontWeight: 700 }}
-            />
-          )}
+          <Box
+            sx={{
+              position: "absolute",
+              top: 12,
+              left: 12,
+              display: "grid",
+              justifyItems: "start",
+              gap: 0.75,
+            }}
+          >
+            {/* Plenty in stock needs no label */}
+            {status.color !== "success" && (
+              <Chip
+                size="small"
+                label={status.label}
+                color={status.color}
+                sx={{ fontWeight: 700 }}
+              />
+            )}
+            {product.originalPrice && (
+              <SaleChip
+                price={product.price}
+                originalPrice={product.originalPrice}
+              />
+            )}
+            {product.isNew && (
+              <Chip
+                size="small"
+                label="New"
+                sx={{ bgcolor: "var(--night)", color: "#fff", fontWeight: 700 }}
+              />
+            )}
+          </Box>
         </div>
         <Typography
           variant="h6"
@@ -103,7 +128,10 @@ export default function ProductCard({ product, morph = true }: Props) {
           color="text.secondary"
           sx={{ flexGrow: 1 }}
         >
-          {currencyFormat(product.price)}
+          <PriceLabel
+            price={product.price}
+            originalPrice={product.originalPrice}
+          />
         </Typography>
         {!soldOut && (
           <IconButton
