@@ -1,22 +1,24 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import {
   Alert,
   Box,
   Button,
+  Checkbox,
+  FormControlLabel,
   TextField,
-  Typography,
 } from "@mui/material";
-import { Link, useLocation } from "react-router-dom";
 import { useForm } from "react-hook-form";
-import { loginSchema, type LoginSchema } from "../../lib/schemas/loginSchema";
-import { zodResolver } from "@hookform/resolvers/zod";
+import PasswordField from "../../app/shared/components/PasswordField";
+import { getErrorMessage } from "../../lib/getErrorMessage";
+import { loginSchema, type LoginSchema } from "../../lib/schemas/accountSchemas";
 import { useLoginMutation, useUserInfoQuery } from "./accountApi";
-import AuthLayout from "./AuthLayout";
+import { useAuthEmail } from "./useAuthEmail";
 
 export default function LoginForm() {
-  const [login, { isLoading }] = useLoginMutation();
+  const { email, setEmail } = useAuthEmail();
+  const [login, { isLoading, error }] = useLoginMutation();
   // Signing in reloads the user, and GuestOnly then takes them onwards
   const { isFetching } = useUserInfoQuery();
-  const { state } = useLocation();
 
   const {
     register,
@@ -25,75 +27,57 @@ export default function LoginForm() {
   } = useForm<LoginSchema>({
     mode: "onTouched",
     resolver: zodResolver(loginSchema),
+    defaultValues: { email, password: "", rememberMe: true },
   });
 
-  const onSubmit = async (data: LoginSchema) => {
-    try {
-      await login(data).unwrap();
-    } catch (error) {
-      console.log(error);
-    }
-  };
-
   return (
-    <AuthLayout
-      title="Welcome back"
-      description="Sign in to check out and follow your orders."
+    <Box
+      component="form"
+      noValidate
+      onSubmit={handleSubmit((data) => void login(data))}
+      sx={{ display: "grid", gap: 2.5 }}
     >
-      {state?.from && (
-        <Alert
-          severity="info"
-          sx={{ mb: 3 }}
-        >
-          {state.signedOut
-            ? "You've been signed out. Sign in to continue."
-            : "Sign in to continue."}
+      {error && !isLoading && (
+        <Alert severity="error">
+          {getErrorMessage(error, "Signing in didn't work. Please try again.")}
         </Alert>
       )}
-      <Box
-        component="form"
-        onSubmit={handleSubmit(onSubmit)}
-        width="100%"
-        display="flex"
-        flexDirection="column"
-        gap={3}
+      <TextField
+        fullWidth
+        label="Email"
+        type="email"
+        autoComplete="username"
+        autoFocus={!email}
+        {...register("email", { onChange: (e) => setEmail(e.target.value) })}
+        error={!!errors.email}
+        helperText={errors.email?.message}
+      />
+      <PasswordField
+        label="Password"
+        autoComplete="current-password"
+        autoFocus={!!email}
+        {...register("password")}
+        error={!!errors.password}
+        helperText={errors.password?.message}
+      />
+      <FormControlLabel
+        control={
+          <Checkbox
+            defaultChecked
+            {...register("rememberMe")}
+          />
+        }
+        label="Keep me signed in on this device"
+        sx={{ my: -0.5 }}
+      />
+      <Button
+        type="submit"
+        variant="contained"
+        size="large"
+        loading={isLoading || isFetching}
       >
-        <TextField
-          fullWidth
-          label="Email"
-          autoFocus
-          {...register("email")}
-          error={!!errors.email}
-          helperText={errors.email?.message}
-        />
-        <TextField
-          fullWidth
-          label="Password"
-          type="password"
-          {...register("password")}
-          error={!!errors.password}
-          helperText={errors.password?.message}
-        />
-        <Button
-          disabled={isLoading || isFetching}
-          variant="contained"
-          size="large"
-          type="submit"
-        >
-          Sign In
-        </Button>
-        <Typography sx={{ textAlign: "center" }}>
-          Don't have an account?
-          <Typography
-            component={Link}
-            to="/register"
-            color="primary"
-            sx={{ ml: 2 }}
-          >
-            Sign Up
-          </Typography>
-        </Typography>
-      </Box>
-    </AuthLayout>
+        Sign in
+      </Button>
+    </Box>
   );
 }

@@ -1,4 +1,5 @@
 import {
+  Box,
   IconButton,
   Menu,
   Fade,
@@ -55,14 +56,28 @@ export default function UserMenu({ user }: Props) {
         onClose={handleClose}
         onClick={handleClose}
       >
-        <Typography
-          variant="body2"
-          color="text.secondary"
-          sx={{ px: 2, py: 1 }}
-        >
-          {user.email}
-        </Typography>
+        <Box sx={{ px: 2, py: 1 }}>
+          {user.name && (
+            <Typography sx={{ fontWeight: 700 }}>Hi, {user.name}</Typography>
+          )}
+          <Typography
+            variant="body2"
+            color="text.secondary"
+          >
+            {user.email}
+          </Typography>
+        </Box>
         <Divider sx={{ mb: 1 }} />
+
+        <MenuItem
+          component={Link}
+          to="/account"
+        >
+          <ListItemIcon>
+            <PersonOutline />
+          </ListItemIcon>
+          <ListItemText>Your account</ListItemText>
+        </MenuItem>
 
         <MenuItem
           component={Link}

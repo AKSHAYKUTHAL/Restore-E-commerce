@@ -1,10 +1,28 @@
+import type { Dispatch } from "@reduxjs/toolkit";
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQueryWithErrorHandling } from "../../app/api/baseApi";
 import type { Address, User } from "../../app/models/user";
-import type { LoginSchema } from "../../lib/schemas/loginSchema";
-import { router } from "../../app/routes/Routes";
-import { toast } from "react-toastify";
+import type {
+  LoginSchema,
+  NameSchema,
+  PasswordSchema,
+  RegisterSchema,
+} from "../../lib/schemas/accountSchemas";
 import { orderApi } from "../orders/orderApi";
+
+// Someone else may have been signed in before
+const startSession = async (
+  _: unknown,
+  api: { dispatch: Dispatch; queryFulfilled: Promise<unknown> },
+) => {
+  try {
+    await api.queryFulfilled;
+    api.dispatch(accountApi.util.invalidateTags(["UserInfo"]));
+    api.dispatch(orderApi.util.resetApiState());
+  } catch {
+    // The form shows the error
+  }
+};
 
 export const accountApi = createApi({
   reducerPath: "accountApi",
@@ -12,41 +30,24 @@ export const accountApi = createApi({
   tagTypes: ["UserInfo"],
   endpoints: (builder) => ({
     login: builder.mutation<void, LoginSchema>({
-      query: (creds) => {
-        return {
-          url: "login?useCookies=true",
-          method: "POST",
-          body: creds,
-        };
-      },
-      async onQueryStarted(_, { dispatch, queryFulfilled }) {
-        try {
-          await queryFulfilled;
-          dispatch(accountApi.util.invalidateTags(["UserInfo"]));
-          dispatch(orderApi.util.resetApiState());
-        } catch (error) {
-          console.log(error);
-        }
-      },
+      query: (body) => ({ url: "account/login", method: "POST", body }),
+      // The form shows what went wrong
+      extraOptions: { hideErrorPopup: true },
+      onQueryStarted: startSession,
     }),
-    register: builder.mutation<void, object>({
-      query: (creds) => {
-        return {
-          url: "account/register",
-          method: "POST",
-          body: creds,
-        };
-      },
-      async onQueryStarted(_, { queryFulfilled }) {
-        try {
-          await queryFulfilled;
-          toast.success("Registraion successful - You can now sign in!");
-          router.navigate("/login");
-        } catch (error) {
-          console.log(error);
-          // throw error;
-        }
-      },
+    register: builder.mutation<void, RegisterSchema>({
+      query: (body) => ({ url: "account/register", method: "POST", body }),
+      extraOptions: { hideErrorPopup: true },
+      onQueryStarted: startSession,
+    }),
+    updateProfile: builder.mutation<void, NameSchema>({
+      query: (body) => ({ url: "account/profile", method: "PUT", body }),
+      extraOptions: { hideErrorPopup: true },
+      invalidatesTags: ["UserInfo"],
+    }),
+    changePassword: builder.mutation<void, PasswordSchema>({
+      query: (body) => ({ url: "account/password", method: "PUT", body }),
+      extraOptions: { hideErrorPopup: true },
     }),
     userInfo: builder.query<User | null, void>({
       query: () => "account/user-info",
@@ -95,8 +96,9 @@ export const {
   useLoginMutation,
   useLogoutMutation,
   useRegisterMutation,
+  useUpdateProfileMutation,
+  useChangePasswordMutation,
   useUserInfoQuery,
-  useLazyUserInfoQuery,
   useFetchAddressQuery,
   useUpdateUserAddressMutation,
 } = accountApi;

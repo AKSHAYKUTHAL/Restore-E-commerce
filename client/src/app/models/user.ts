@@ -1,5 +1,7 @@
 export type User = {
   email: string;
+  // Null for accounts from before this was asked
+  name: string | null;
   roles: string[];
 };
 

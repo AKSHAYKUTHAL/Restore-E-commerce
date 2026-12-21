@@ -9,6 +9,8 @@ import ServerError from "../errors/ServerError";
 import NotFound from "../errors/NotFound";
 import CartPage from "../../features/cart/CartPage";
 import CheckoutPage from "../../features/checkout/CheckoutPage";
+import AccountPage from "../../features/account/AccountPage";
+import AuthPage from "../../features/account/AuthPage";
 import LoginForm from "../../features/account/LoginForm";
 import RegisterForm from "../../features/account/RegisterForm";
 import GuestOnly from "./GuestOnly";
@@ -38,6 +40,7 @@ export const router = createBrowserRouter([
           { path: "checkout", element: <CheckoutPage /> },
           { path: "checkout/success", element: <CheckoutSuccess /> },
 
+          { path: "account", element: <AccountPage /> },
           { path: "orders", element: <OrdersPage /> },
           { path: "orders/:id", element: <OrderDetailedPage /> },
         ],
@@ -86,8 +89,13 @@ export const router = createBrowserRouter([
       {
         element: <GuestOnly />,
         children: [
-          { path: "login", element: <LoginForm /> },
-          { path: "register", element: <RegisterForm /> },
+          {
+            element: <AuthPage />,
+            children: [
+              { path: "login", element: <LoginForm /> },
+              { path: "register", element: <RegisterForm /> },
+            ],
+          },
         ],
       },
 
