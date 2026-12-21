@@ -15,6 +15,7 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<Cart> Carts { get; set; }
     public required DbSet<Order> Orders { get; set; }
     public required DbSet<StockChange> StockChanges { get; set; }
+    public required DbSet<EmailMessage> EmailMessages { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -43,6 +44,14 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
         });
 
         builder.Entity<StockChange>().Property(x => x.Date).HasConversion(utc);
+
+        builder.Entity<EmailMessage>(email =>
+        {
+            email.Property(x => x.CreatedAt).HasConversion(utc);
+            email.Property(x => x.SentAt).HasConversion(utc);
+            email.Property(x => x.NextAttemptAt).HasConversion(utc);
+            email.HasIndex(x => new { x.SentAt, x.NextAttemptAt });
+        });
 
         builder
             .Entity<IdentityRole>()

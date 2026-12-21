@@ -4,6 +4,7 @@ using API.Entities;
 using API.Middleware;
 using API.RequestHelpers;
 using API.Services;
+using API.Services.Emails;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,9 @@ var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
+builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Email"));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("brevo", x => x.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddControllers();
 builder.Services.AddDbContext<StoreContext>(opt =>
 {
@@ -33,7 +37,9 @@ builder.Services.AddScoped<ProductPhotosService>();
 builder.Services.AddScoped<BulkProductsService>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<DemoAccounts>();
+builder.Services.AddScoped<EmailOutbox>();
 builder.Services.AddHostedService<AbandonedOrdersService>();
+builder.Services.AddHostedService<EmailSender>();
 builder
     .Services.AddIdentityApiEndpoints<User>(opt =>
     {

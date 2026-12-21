@@ -3,10 +3,12 @@ import { createApi } from "@reduxjs/toolkit/query/react";
 import { baseQueryWithErrorHandling } from "../../app/api/baseApi";
 import type { Address, User } from "../../app/models/user";
 import type {
+  ForgotSchema,
   LoginSchema,
   NameSchema,
   PasswordSchema,
   RegisterSchema,
+  ResetSchema,
 } from "../../lib/schemas/accountSchemas";
 import { orderApi } from "../orders/orderApi";
 
@@ -39,6 +41,17 @@ export const accountApi = createApi({
       query: (body) => ({ url: "account/register", method: "POST", body }),
       extraOptions: { hideErrorPopup: true },
       onQueryStarted: startSession,
+    }),
+    forgotPassword: builder.mutation<void, ForgotSchema>({
+      query: (body) => ({ url: "account/forgot-password", method: "POST", body }),
+      extraOptions: { hideErrorPopup: true },
+    }),
+    resetPassword: builder.mutation<
+      void,
+      ResetSchema & { email: string; token: string }
+    >({
+      query: (body) => ({ url: "account/reset-password", method: "POST", body }),
+      extraOptions: { hideErrorPopup: true },
     }),
     updateProfile: builder.mutation<void, NameSchema>({
       query: (body) => ({ url: "account/profile", method: "PUT", body }),
@@ -96,6 +109,8 @@ export const {
   useLoginMutation,
   useLogoutMutation,
   useRegisterMutation,
+  useForgotPasswordMutation,
+  useResetPasswordMutation,
   useUpdateProfileMutation,
   useChangePasswordMutation,
   useUserInfoQuery,

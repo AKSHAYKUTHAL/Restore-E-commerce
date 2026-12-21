@@ -1,5 +1,7 @@
+using API.Data;
 using API.DTOs;
 using API.Entities;
+using API.Services.Emails;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -7,7 +9,11 @@ using Microsoft.EntityFrameworkCore;
 
 namespace API.Controllers;
 
-public class AccountController(SignInManager<User> signInManager) : BaseApiController
+public class AccountController(
+    SignInManager<User> signInManager,
+    StoreContext context,
+    EmailOutbox emails
+) : BaseApiController
 {
     private const string TooManyTries = "Too many tries. Please wait 5 minutes and try again.";
 
@@ -52,6 +58,8 @@ public class AccountController(SignInManager<User> signInManager) : BaseApiContr
             );
 
         await signInManager.UserManager.AddToRoleAsync(user, "Member");
+        emails.Welcome(user);
+        await SaveEmails();
         await signInManager.SignInAsync(user, registerDto.RememberMe);
 
         return NoContent();
@@ -139,7 +147,58 @@ public class AccountController(SignInManager<User> signInManager) : BaseApiContr
         if (!result.Succeeded)
             return BadRequest(Describe(result));
 
+        emails.PasswordChanged(user);
+        await SaveEmails();
         await signInManager.RefreshSignInAsync(user);
+
+        return NoContent();
+    }
+
+    /// <summary>
+    /// Emails a link to choose a new password. The answer is the same for unknown emails, so
+    /// nobody can find out who has an account.
+    /// </summary>
+    [HttpPost("forgot-password")]
+    public async Task<ActionResult> ForgotPassword(ForgotPasswordDto forgotDto)
+    {
+        var user = await signInManager.UserManager.FindByEmailAsync(forgotDto.Email.Trim());
+
+        if (user != null)
+        {
+            var token = await signInManager.UserManager.GeneratePasswordResetTokenAsync(user);
+            emails.ResetPassword(user, token);
+            await SaveEmails();
+        }
+
+        return NoContent();
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<ActionResult> ResetPassword(ResetPasswordDto resetDto)
+    {
+        const string Expired =
+            "This link doesn't work anymore. Ask for a new one, and use the latest email.";
+        var user = await signInManager.UserManager.FindByEmailAsync(resetDto.Email.Trim());
+
+        if (user == null)
+            return BadRequest(Expired);
+
+        var result = await signInManager.UserManager.ResetPasswordAsync(
+            user,
+            resetDto.Token,
+            resetDto.NewPassword
+        );
+
+        if (!result.Succeeded)
+            return BadRequest(
+                result.Errors.Any(x => x.Code == "InvalidToken") ? Expired : Describe(result)
+            );
+
+        // Whoever was locked out by wrong tries can sign in again
+        await signInManager.UserManager.SetLockoutEndDateAsync(user, null);
+        await signInManager.UserManager.ResetAccessFailedCountAsync(user);
+        emails.PasswordChanged(user);
+        await SaveEmails();
 
         return NoContent();
     }
@@ -179,6 +238,9 @@ public class AccountController(SignInManager<User> signInManager) : BaseApiContr
 
         return address;
     }
+
+    // The user manager saves users itself, but not the emails
+    private Task SaveEmails() => context.SaveChangesAsync();
 
     private static string Describe(IdentityResult result) =>
         string.Join(" ", result.Errors.Select(x => x.Description));

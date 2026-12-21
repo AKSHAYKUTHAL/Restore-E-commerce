@@ -3,6 +3,7 @@ using API.DTOs;
 using API.Entities;
 using API.Entities.OrderAggregate;
 using API.Extensions;
+using API.Services.Emails;
 using Microsoft.EntityFrameworkCore;
 
 namespace API.Services;
@@ -16,6 +17,7 @@ public record PlaceOrderResult(Order? Order, string? Error);
 /// </summary>
 public class OrdersService(
     StoreContext context,
+    EmailOutbox emails,
     ILogger<OrdersService> logger
 )
 {
@@ -65,6 +67,11 @@ public class OrdersService(
                 ? OrderStatus.PaymentReceived
                 : OrderStatus.PaymentMismatch;
 
+        // A payment that doesn't match is checked first, so the customer hears nothing yet
+        if (order.OrderStatus == OrderStatus.PaymentReceived)
+            emails.OrderConfirmed(order);
+        await emails.NewOrder(order);
+
         var cart = await context.Carts.FirstOrDefaultAsync(x =>
             x.PaymentIntentId == paymentIntentId
         );
@@ -113,6 +120,7 @@ public class OrdersService(
                 {
                     order.OrderStatus = OrderStatus.Shipped;
                     order.ShippedAt = DateTime.UtcNow;
+                    emails.OrderShipped(order);
                 }
                 else if (order.OrderStatus is not (OrderStatus.Shipped or OrderStatus.Delivered))
                     return Task.FromResult<string?>("Only paid orders can be shipped");
@@ -136,6 +144,7 @@ public class OrdersService(
 
                 order.OrderStatus = OrderStatus.Delivered;
                 order.DeliveredAt = DateTime.UtcNow;
+                emails.OrderDelivered(order);
                 return NoError;
             }
         );
@@ -184,6 +193,9 @@ public class OrdersService(
                 {
                     // A failed payment already released the stock
                     order.StockReturned = order.OrderStatus == OrderStatus.PaymentFailed;
+                    // Only orders that were paid have money to give back
+                    if (order.OrderStatus != OrderStatus.PaymentFailed)
+                        emails.OrderRefunded(order);
                     order.OrderStatus = OrderStatus.Refunded;
                     order.RefundedAt = DateTime.UtcNow;
                 }
