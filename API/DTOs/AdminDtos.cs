@@ -65,11 +65,32 @@ public record EmailSummaryDto(
     int Id,
     string Kind,
     string To,
+    int? OrderId,
+    string? Customer,
     string Subject,
     DateTime CreatedAt,
     DateTime? SentAt,
     int Attempts,
     string? LastError
+);
+
+// Emails that belong together, such as all emails of one order. Key is what the group
+// is opened with: an order number, an email address, a kind or a day (yyyy-MM-dd)
+public record EmailGroupDto(
+    string Key,
+    int Count,
+    int Sent,
+    int Failed,
+    int Retrying,
+    string LatestSubject,
+    string? Customer,
+    DateTime LatestAt
+);
+
+public record EmailGroupListDto(
+    List<EmailGroupDto> Items,
+    PaginationMetadata Pagination,
+    bool CanSend
 );
 
 // Whether an email service is set up, so emails are really sent

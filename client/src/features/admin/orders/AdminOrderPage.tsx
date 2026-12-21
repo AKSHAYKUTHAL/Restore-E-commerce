@@ -16,6 +16,8 @@ import OrderStatusChip from "../../orders/OrderStatusChip";
 import { useFetchAdminOrderQuery } from "../adminApi";
 import { findOrders } from "../analytics/listStyles";
 import Panel from "../components/Panel";
+import EmailTimeline from "../emails/EmailTimeline";
+import { findEmails } from "../emails/emailText";
 import OrderActions from "./OrderActions";
 import OrderTimeline from "./OrderTimeline";
 
@@ -136,14 +138,42 @@ export default function AdminOrderPage() {
             <Typography sx={{ overflowWrap: "anywhere" }}>
               {order.buyerEmail}
             </Typography>
-            <MuiLink
-              component={Link}
-              to={findOrders(order.buyerEmail)}
-              variant="body2"
-              sx={{ display: "inline-block", mt: 1 }}
+            <Box
+              sx={{ display: "flex", flexWrap: "wrap", columnGap: 2, mt: 1 }}
             >
-              See all their orders
-            </MuiLink>
+              <MuiLink
+                component={Link}
+                to={findOrders(order.buyerEmail)}
+                variant="body2"
+              >
+                See all their orders
+              </MuiLink>
+              <MuiLink
+                component={Link}
+                to={findEmails("Customer", order.buyerEmail)}
+                variant="body2"
+              >
+                See their emails
+              </MuiLink>
+            </Box>
+          </Panel>
+          <Panel
+            title="Emails"
+            action={
+              <MuiLink
+                component={Link}
+                to={findEmails("Order", String(order.id))}
+                variant="body2"
+              >
+                Read them
+              </MuiLink>
+            }
+          >
+            <EmailTimeline
+              by="Order"
+              groupKey={String(order.id)}
+              isCompact
+            />
           </Panel>
           <Panel title="Delivery address">
             <Typography sx={{ overflowWrap: "anywhere" }}>

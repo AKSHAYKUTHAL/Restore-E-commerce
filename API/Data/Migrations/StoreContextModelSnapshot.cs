@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221040107_AddEmails";
+    public override string LastMigrationId => "20261221084820_AddEmailGroups";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -131,6 +131,10 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime>("CreatedAt")
                     .HasColumnType("datetime2");
 
+                b.Property<string>("Customer")
+                    .HasMaxLength(256)
+                    .HasColumnType("nvarchar(256)");
+
                 b.Property<string>("Html")
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
@@ -146,6 +150,9 @@ partial class StoreContextModelSnapshot : ModelSnapshot
 
                 b.Property<DateTime>("NextAttemptAt")
                     .HasColumnType("datetime2");
+
+                b.Property<int?>("OrderId")
+                    .HasColumnType("int");
 
                 b.Property<DateTime?>("SentAt")
                     .HasColumnType("datetime2");
@@ -165,6 +172,10 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(256)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("Customer");
+
+                b.HasIndex("OrderId");
 
                 b.HasIndex("SentAt", "NextAttemptAt");
 

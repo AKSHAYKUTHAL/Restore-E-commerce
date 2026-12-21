@@ -39,6 +39,7 @@ public class EmailOutbox(
         Add(
             "OrderConfirmed",
             order.BuyerEmail,
+            order,
             $"Thank you for your order #{order.Id}",
             "Thank you for your order",
             $"""
@@ -56,6 +57,7 @@ public class EmailOutbox(
         Add(
             "OrderShipped",
             order.BuyerEmail,
+            order,
             $"Your order #{order.Id} is on its way",
             "Your order is on its way",
             $"""
@@ -71,6 +73,7 @@ public class EmailOutbox(
         Add(
             "OrderDelivered",
             order.BuyerEmail,
+            order,
             $"Your order #{order.Id} has arrived",
             "Your order has arrived",
             $"""
@@ -84,6 +87,7 @@ public class EmailOutbox(
         Add(
             "OrderRefunded",
             order.BuyerEmail,
+            order,
             $"We've refunded order #{order.Id}",
             "Your refund is on its way",
             $"""
@@ -101,6 +105,7 @@ public class EmailOutbox(
             Add(
                 "NewOrder",
                 to,
+                order,
                 $"{(isMismatch ? "Check" : "New")} order #{order.Id}: {Money(order.GetTotal())}",
                 isMismatch ? $"Order #{order.Id} needs checking" : $"New order #{order.Id}",
                 $"""
@@ -117,6 +122,7 @@ public class EmailOutbox(
         Add(
             "Welcome",
             user.Email!,
+            user,
             "Welcome to Re-Store",
             $"Welcome, {user.FullName ?? "rider"}",
             $"""
@@ -132,6 +138,7 @@ public class EmailOutbox(
         Add(
             "ResetPassword",
             user.Email!,
+            user,
             "Choose a new password",
             "Choose a new password",
             $"""
@@ -146,6 +153,7 @@ public class EmailOutbox(
         Add(
             "PasswordChanged",
             user.Email!,
+            user,
             "Your password was changed",
             "Your password was changed",
             $"""
@@ -188,7 +196,13 @@ public class EmailOutbox(
         return string.Join(", ", new[] { a.Name, a.Line1, a.Line2, a.City, a.State, a.PostalCode, a.Country }.Where(x => !string.IsNullOrEmpty(x)));
     }
 
-    private void Add(string kind, string to, string subject, string title, string body)
+    private void Add(string kind, string to, Order order, string subject, string title, string body) =>
+        Add(kind, to, order.Id, order.BuyerEmail, subject, title, body);
+
+    private void Add(string kind, string to, User user, string subject, string title, string body) =>
+        Add(kind, to, null, user.Email, subject, title, body);
+
+    private void Add(string kind, string to, int? orderId, string? customer, string subject, string title, string body)
     {
         var html = Page(title, body, SiteUrl);
         context.EmailMessages.Add(
@@ -196,6 +210,8 @@ public class EmailOutbox(
             {
                 Kind = kind,
                 To = to,
+                OrderId = orderId,
+                Customer = customer,
                 Subject = subject,
                 Html = html,
                 Text = ToText(html),

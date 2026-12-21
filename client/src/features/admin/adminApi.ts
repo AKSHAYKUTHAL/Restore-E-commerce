@@ -11,7 +11,10 @@ import type {
   Analytics,
   Attention,
   CustomerAnalytics,
+  EmailGroupList,
+  EmailGroupParams,
   EmailList,
+  EmailListParams,
   IAdminProduct,
   Period,
   ProductAnalytics,
@@ -38,11 +41,14 @@ const refreshShop = async (
 
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+// Minutes to add to UTC for the time here, so emails are grouped by the days of the admin
+const offset = () => -new Date().getTimezoneOffset();
+
 export const adminApi = createApi({
   reducerPath: "adminApi",
   baseQuery: baseQueryWithErrorHandling,
   // A refused change means the list was out of date, so mutations always reload it
-  tagTypes: ["Products", "Orders"],
+  tagTypes: ["Products", "Orders", "Emails"],
   endpoints: (builder) => ({
     fetchAnalytics: builder.query<Analytics, Period>({
       query: (period) => ({
@@ -120,11 +126,30 @@ export const adminApi = createApi({
       query: () => "admin/reorder",
       providesTags: ["Products", "Orders"],
     }),
-    fetchEmails: builder.query<EmailList, number>({
-      query: (pageNumber) => ({
-        url: "admin/emails",
-        params: { pageNumber, pageSize: 20 },
+    fetchEmailGroups: builder.query<EmailGroupList, EmailGroupParams>({
+      query: (params) => ({
+        url: "admin/emails/groups",
+        params: {
+          ...filterEmptyValues(params),
+          pageSize: 20,
+          offset: offset(),
+        },
       }),
+      // So a list that is still shown while the next one loads keeps its own titles
+      transformResponse: (list: EmailGroupList, _, { by }) => ({ ...list, by }),
+      providesTags: ["Emails"],
+    }),
+    // The newest 50 of a group, which is more than a group usually has
+    fetchEmails: builder.query<EmailList, EmailListParams>({
+      query: ({ by, key, pageNumber = 1 }) => ({
+        url: "admin/emails",
+        params: { by, key, pageNumber, pageSize: 50, offset: offset() },
+      }),
+      providesTags: ["Emails"],
+    }),
+    sendEmailAgain: builder.mutation<void, number>({
+      query: (id) => ({ url: `admin/emails/${id}/send-again`, method: "POST" }),
+      invalidatesTags: ["Emails"],
     }),
     fetchEmail: builder.query<string, number>({
       query: (id) => ({
@@ -263,7 +288,9 @@ export const {
   useSaveHomeProductsMutation,
   useFetchStockHistoryQuery,
   useFetchReorderListQuery,
+  useFetchEmailGroupsQuery,
   useFetchEmailsQuery,
+  useSendEmailAgainMutation,
   useFetchEmailQuery,
   useFetchAdminOrdersQuery,
   useFetchAdminOrderQuery,
