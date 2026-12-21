@@ -16,6 +16,13 @@ public class EmailMessage
     [MaxLength(256)]
     public required string To { get; set; }
 
+    // The order the email is about, to group the emails of one order
+    public int? OrderId { get; set; }
+
+    // The customer the email is about. Also for emails to the shop about their order
+    [MaxLength(256)]
+    public string? Customer { get; set; }
+
     [MaxLength(300)]
     public required string Subject { get; set; }
     public required string Html { get; set; }

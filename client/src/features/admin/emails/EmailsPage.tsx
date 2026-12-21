@@ -1,7 +1,10 @@
+import { Close } from "@mui/icons-material";
 import {
   Alert,
   Box,
   ButtonBase,
+  Dialog,
+  IconButton,
   Paper,
   Skeleton,
   Typography,
@@ -10,59 +13,177 @@ import {
 } from "@mui/material";
 import { format } from "date-fns";
 import { useState } from "react";
-import type { EmailSummary } from "../../../app/models/admin";
+import type {
+  EmailGroup,
+  EmailGrouping,
+  EmailState,
+} from "../../../app/models/admin";
 import AppPagination from "../../../app/shared/components/AppPagination";
 import LoadError from "../../../app/shared/components/LoadError";
 import StatusLabel from "../../../app/shared/components/StatusLabel";
-import { useFetchEmailQuery, useFetchEmailsQuery } from "../adminApi";
+import { useUrlFilters } from "../../../lib/hooks/useUrlFilters";
+import { useFetchEmailGroupsQuery } from "../adminApi";
+import ListToolbar from "../components/ListToolbar";
 import PageHeader from "../components/PageHeader";
+import SwitchButtons from "../components/SwitchButtons";
+import EmailTimeline from "./EmailTimeline";
+import { countText, describeGroup, groupTitle, timeText } from "./emailText";
 
-const MAX_ATTEMPTS = 6;
+const groupings: { value: EmailGrouping; label: string }[] = [
+  { value: "Order", label: "Order" },
+  { value: "Customer", label: "Customer" },
+  { value: "Kind", label: "Kind" },
+  { value: "Day", label: "Day" },
+];
 
-function describe({ sentAt, attempts, lastError }: EmailSummary, canSend: boolean) {
-  if (sentAt) return { label: "Sent", color: "success" } as const;
-  if (!canSend) return { label: "Not sent", color: "neutral" } as const;
-  if (attempts >= MAX_ATTEMPTS) return { label: "Failed", color: "error" } as const;
-  return lastError
-    ? ({ label: "Trying again", color: "warning" } as const)
-    : ({ label: "Waiting", color: "info" } as const);
-}
+const stateOptions: { value: EmailState; label: string }[] = [
+  { value: "", label: "Any status" },
+  { value: "Failed", label: "Failed" },
+  { value: "Retrying", label: "Trying again" },
+  { value: "Unsent", label: "Not sent yet" },
+];
 
-/** Every email of the shop, to read as the customer will. */
+// The grouping chosen last time
+const STORAGE_KEY = "adminEmailGrouping";
+
+const isGrouping = (value: string | null): value is EmailGrouping =>
+  groupings.some((x) => x.value === value);
+
+const savedGrouping = () => {
+  const saved = localStorage.getItem(STORAGE_KEY);
+  return isGrouping(saved) ? saved : "Order";
+};
+
+/** Every email of the shop, in groups that belong together, to read as the customer will. */
 export default function EmailsPage() {
-  const [pageNumber, setPageNumber] = useState(1);
-  const [chosen, setChosen] = useState<number>();
-  const { data, isLoading, isError, refetch } = useFetchEmailsQuery(
-    pageNumber,
+  const [defaults] = useState(() => ({
+    by: savedGrouping(),
+    search: "",
+    state: "",
+    open: "",
+  }));
+  const { filters, pageNumber, setFilters, setOnPage, setPageNumber } =
+    useUrlFilters(defaults);
+  const by = isGrouping(filters.by) ? filters.by : "Order";
+  const state = (
+    stateOptions.some((x) => x.value === filters.state) ? filters.state : ""
+  ) as EmailState;
+  const [isBig, setIsBig] = useState(false);
+  const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
+
+  const { data, currentData, isError, refetch } = useFetchEmailGroupsQuery(
+    { by, searchTerm: filters.search, state, pageNumber },
     { refetchOnMountOrArgChange: true, pollingInterval: 20_000 },
   );
-  const isPhone = useMediaQuery((theme: Theme) => theme.breakpoints.down("md"));
-  const shown = chosen ?? (isPhone ? undefined : data?.items[0]?.id);
-  const email = data?.items.find((x) => x.id === shown);
+  // While other groups load, the old ones stay, unless they were made another way
+  const list = currentData ?? (data?.by === by ? data : undefined);
+  const open =
+    filters.open || (isPhone ? "" : (currentData?.items[0]?.key ?? ""));
+  const isFiltered = filters.search !== "" || state !== "";
+
+  const chooseGrouping = (next: EmailGrouping) => {
+    localStorage.setItem(STORAGE_KEY, next);
+    setFilters({ by: next, open: "" });
+  };
+
+  const renderGroup = (group: EmailGroup, canSend: boolean) => {
+    const status = describeGroup(group, canSend);
+    const isOpen = group.key === open;
+    const about =
+      by === "Order" || by === "Kind"
+        ? `${group.customer} · ${group.latestSubject}`
+        : group.latestSubject;
+
+    return (
+      <li key={group.key}>
+        <ButtonBase
+          aria-current={isOpen || undefined}
+          onClick={() => setOnPage({ open: group.key })}
+          sx={{
+            display: "block",
+            width: "100%",
+            px: { xs: 2, sm: 3 },
+            py: 1.75,
+            textAlign: "left",
+            font: "inherit",
+            borderTop: 1,
+            borderColor: "divider",
+            bgcolor: isOpen ? "action.selected" : undefined,
+            "&:hover": { bgcolor: isOpen ? "action.selected" : "action.hover" },
+          }}
+        >
+          <Box sx={{ display: "flex", alignItems: "baseline", gap: 1.5 }}>
+            <Typography
+              noWrap
+              sx={{ flexGrow: 1, fontWeight: 700 }}
+            >
+              {groupTitle(by, group.key)}
+            </Typography>
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              sx={{ flexShrink: 0 }}
+            >
+              {by === "Day"
+                ? format(group.latestAt, "HH:mm")
+                : timeText(group.latestAt)}
+            </Typography>
+          </Box>
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            noWrap
+          >
+            {about}
+          </Typography>
+          <Box
+            sx={{ display: "flex", alignItems: "center", gap: 1.25, mt: 0.75 }}
+          >
+            <StatusLabel
+              label={status.label}
+              color={status.color}
+            />
+            <Typography
+              variant="body2"
+              color="text.secondary"
+            >
+              {countText(group.count)}
+            </Typography>
+          </Box>
+        </ButtonBase>
+      </li>
+    );
+  };
 
   const renderList = () => {
-    if (isLoading)
-      return (
-        <Skeleton
-          variant="rounded"
-          height={420}
-        />
-      );
-    if (!data || isError)
+    if (!list && isError)
       return (
         <LoadError
           message="The emails didn't load"
           onRetry={refetch}
         />
       );
-    if (data.items.length === 0)
+    if (!list)
+      return (
+        <Box sx={{ display: "grid", gap: 1.5, px: 3, pb: 3 }}>
+          {[0, 1, 2, 3, 4].map((x) => (
+            <Skeleton
+              key={x}
+              variant="rounded"
+              height={76}
+            />
+          ))}
+        </Box>
+      );
+    if (list.items.length === 0)
       return (
         <Typography
           color="text.secondary"
-          sx={{ p: 3 }}
+          sx={{ px: 3, py: 4, borderTop: 1, borderColor: "divider" }}
         >
-          No emails yet. They show up here after an order, a refund or a new
-          account.
+          {isFiltered
+            ? "No emails match. Try other words, or remove a filter."
+            : "No emails yet. They show up here after an order, a refund or a new account."}
         </Typography>
       );
 
@@ -70,67 +191,15 @@ export default function EmailsPage() {
       <>
         <Box
           component="ul"
-          aria-label="Emails"
+          aria-label="Groups of emails"
           sx={{ listStyle: "none", m: 0, p: 0 }}
         >
-          {data.items.map((item) => {
-            const status = describe(item, data.canSend);
-            return (
-              <li key={item.id}>
-                <ButtonBase
-                  aria-current={item.id === shown || undefined}
-                  onClick={() => setChosen(item.id)}
-                  sx={{
-                    display: "block",
-                    width: "100%",
-                    px: 2.5,
-                    py: 1.5,
-                    textAlign: "left",
-                    font: "inherit",
-                    borderBottom: 1,
-                    borderColor: "divider",
-                    bgcolor: item.id === shown ? "action.selected" : undefined,
-                    "&:hover": { bgcolor: "action.hover" },
-                  }}
-                >
-                  <Box sx={{ display: "flex", gap: 1, alignItems: "center" }}>
-                    <Typography
-                      noWrap
-                      sx={{ flexGrow: 1, fontWeight: 700 }}
-                    >
-                      {item.subject}
-                    </Typography>
-                    <StatusLabel
-                      label={status.label}
-                      color={status.color}
-                    />
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    noWrap
-                  >
-                    To {item.to}, {format(item.createdAt, "d MMM yyyy, HH:mm")}
-                  </Typography>
-                  {item.lastError && !item.sentAt && (
-                    <Typography
-                      variant="body2"
-                      color="error"
-                      noWrap
-                      title={item.lastError}
-                    >
-                      {item.lastError}
-                    </Typography>
-                  )}
-                </ButtonBase>
-              </li>
-            );
-          })}
+          {list.items.map((x) => renderGroup(x, list.canSend))}
         </Box>
-        {data.pagination.totalPages > 1 && (
-          <Box sx={{ px: 2.5 }}>
+        {list.pagination.totalPages > 1 && (
+          <Box sx={{ px: 3, pb: 1 }}>
             <AppPagination
-              metadata={data.pagination}
+              metadata={list.pagination}
               onPageChange={setPageNumber}
             />
           </Box>
@@ -143,9 +212,9 @@ export default function EmailsPage() {
     <>
       <PageHeader
         title="Emails"
-        description="What customers and you were sent, newest first."
+        description="What customers and you were sent, grouped by what belongs together."
       />
-      {data && !data.canSend && (
+      {list && !list.canSend && (
         <Alert
           severity="info"
           sx={{ mb: 2.5, borderRadius: 3 }}
@@ -154,6 +223,16 @@ export default function EmailsPage() {
           sent.
         </Alert>
       )}
+
+      <Box sx={{ mb: 2.5, overflowX: "auto" }}>
+        <SwitchButtons
+          label="Group the emails by"
+          value={by}
+          options={groupings}
+          onChange={chooseGrouping}
+        />
+      </Box>
+
       <Box
         sx={{
           display: "grid",
@@ -165,59 +244,82 @@ export default function EmailsPage() {
           },
         }}
       >
-        {(!isPhone || !email) && (
+        {(!isPhone || !open) && (
           <Paper
             elevation={0}
             sx={{ borderRadius: 3, overflow: "hidden" }}
           >
+            <ListToolbar
+              searchLabel="Search by email, order number or subject"
+              search={filters.search}
+              onSearch={(search) => setFilters({ search, open: "" })}
+              filters={[
+                {
+                  key: "state",
+                  label: "Status",
+                  value: state,
+                  options: stateOptions,
+                },
+              ]}
+              onFilter={(changes) => setFilters({ ...changes, open: "" })}
+            />
             {renderList()}
           </Paper>
         )}
-        {email && (
-          <EmailPreview
-            id={email.id}
-            subject={email.subject}
-            onBack={isPhone ? () => setChosen(undefined) : undefined}
-          />
+        {open && (
+          <Paper
+            elevation={0}
+            sx={{
+              borderRadius: 3,
+              overflow: "hidden",
+              position: { md: "sticky" },
+              top: 16,
+            }}
+          >
+            <EmailTimeline
+              // Another group starts with only its newest email open
+              key={`${by}:${open}`}
+              by={by}
+              groupKey={open}
+              onFullView={isPhone ? undefined : () => setIsBig(true)}
+              onBack={isPhone ? () => setOnPage({ open: "" }) : undefined}
+            />
+          </Paper>
         )}
       </Box>
+
+      <Dialog
+        fullScreen
+        open={isBig && open !== ""}
+        onClose={() => setIsBig(false)}
+        aria-label={open ? groupTitle(by, open) : "Emails"}
+      >
+        <Box sx={{ maxWidth: 900, width: "100%", mx: "auto" }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "flex-end",
+              px: 1.5,
+              pt: 1.5,
+            }}
+          >
+            <IconButton
+              aria-label="Close the big view"
+              onClick={() => setIsBig(false)}
+            >
+              <Close />
+            </IconButton>
+          </Box>
+          {open && (
+            <EmailTimeline
+              key={`big:${by}:${open}`}
+              by={by}
+              groupKey={open}
+              isAllOpen
+            />
+          )}
+        </Box>
+      </Dialog>
     </>
-  );
-}
-
-type PreviewProps = { id: number; subject: string; onBack?: () => void };
-
-function EmailPreview({ id, subject, onBack }: PreviewProps) {
-  const { data: html, isFetching } = useFetchEmailQuery(id);
-
-  return (
-    <Paper
-      elevation={0}
-      sx={{ borderRadius: 3, overflow: "hidden", position: { md: "sticky" }, top: 16 }}
-    >
-      {onBack && (
-        <ButtonBase
-          onClick={onBack}
-          sx={{ px: 2.5, py: 1.5, font: "inherit", fontWeight: 700 }}
-        >
-          ← All emails
-        </ButtonBase>
-      )}
-      {html && !isFetching ? (
-        // Without scripts, so an email can't do anything on this page
-        <Box
-          component="iframe"
-          title={subject}
-          sandbox=""
-          srcDoc={html}
-          sx={{ display: "block", width: "100%", height: "78vh", border: 0 }}
-        />
-      ) : (
-        <Skeleton
-          variant="rectangular"
-          height={560}
-        />
-      )}
-    </Paper>
   );
 }

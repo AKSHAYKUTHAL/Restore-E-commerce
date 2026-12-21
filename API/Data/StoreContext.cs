@@ -51,6 +51,8 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             email.Property(x => x.SentAt).HasConversion(utc);
             email.Property(x => x.NextAttemptAt).HasConversion(utc);
             email.HasIndex(x => new { x.SentAt, x.NextAttemptAt });
+            email.HasIndex(x => x.OrderId);
+            email.HasIndex(x => x.Customer);
         });
 
         builder

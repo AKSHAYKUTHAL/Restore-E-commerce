@@ -166,28 +166,83 @@ public class AdminController(
     public async Task<ActionResult<ReorderListDto>> GetReorderList() =>
         await analytics.GetReorderList();
 
-    /// <summary>Every email of the shop, newest first, and whether it was sent.</summary>
+    /// <summary>
+    /// Emails, newest first, and whether they were sent. With a key, only the emails of
+    /// that group, such as one order.
+    /// </summary>
     [HttpGet("emails")]
-    public async Task<ActionResult<EmailListDto>> GetEmails([FromQuery] PaginationParams pages)
+    public async Task<ActionResult<EmailListDto>> GetEmails([FromQuery] EmailParams emailParams)
     {
+        var offset = LimitOffset(emailParams);
         var page = await PagedList<EmailSummaryDto>.ToPagedList(
             context
-                .EmailMessages.OrderByDescending(x => x.Id)
-                .Select(x => new EmailSummaryDto(
-                    x.Id,
-                    x.Kind,
-                    x.To,
-                    x.Subject,
-                    x.CreatedAt,
-                    x.SentAt,
-                    x.Attempts,
-                    x.LastError
-                )),
-            pages.PageNumber,
-            pages.PageSize
+                .EmailMessages.InGroup(emailParams.By, emailParams.Key, offset)
+                .Search(emailParams.SearchTerm)
+                .InState(emailParams.State)
+                .OrderByDescending(x => x.Id)
+                .ProjectToSummary(),
+            emailParams.PageNumber,
+            emailParams.PageSize
         );
 
         return new EmailListDto(page, page.Metadata, emailSettings.Value.CanSend);
+    }
+
+    /// <summary>Emails that belong together: by order, customer, kind or day.</summary>
+    [HttpGet("emails/groups")]
+    public async Task<ActionResult<EmailGroupListDto>> GetEmailGroups([FromQuery] EmailParams emailParams)
+    {
+        emailParams.Offset = LimitOffset(emailParams);
+        var page = await context
+            .EmailMessages.Search(emailParams.SearchTerm)
+            .InState(emailParams.State)
+            .ToGroupPage(emailParams);
+
+        return new EmailGroupListDto(page, page.Metadata, emailSettings.Value.CanSend);
+    }
+
+    // Time zones are at most 14 hours from UTC
+    private static int LimitOffset(EmailParams emailParams) => Math.Clamp(emailParams.Offset, -14 * 60, 14 * 60);
+
+    /// <summary>
+    /// Tries an email that wasn't sent again from the start. An email that was sent is
+    /// sent once more, as a copy.
+    /// </summary>
+    [HttpPost("emails/{id:int}/send-again")]
+    public async Task<ActionResult> SendEmailAgain(int id)
+    {
+        if (!emailSettings.Value.CanSend)
+            return BadRequest("No email service is set up, so emails can't be sent.");
+
+        var email = await context.EmailMessages.FindAsync(id);
+        if (email == null)
+            return NotFound();
+
+        if (email.SentAt == null)
+        {
+            email.Attempts = 0;
+            email.NextAttemptAt = DateTime.UtcNow;
+            email.LastError = null;
+        }
+        else
+        {
+            context.EmailMessages.Add(
+                new Entities.EmailMessage
+                {
+                    Kind = email.Kind,
+                    To = email.To,
+                    OrderId = email.OrderId,
+                    Customer = email.Customer,
+                    Subject = email.Subject,
+                    Html = email.Html,
+                    Text = email.Text,
+                }
+            );
+        }
+
+        await context.SaveChangesAsync();
+        logger.LogInformation("Email {Id} will be sent again", id);
+        return NoContent();
     }
 
     [HttpGet("emails/{id:int}")]

@@ -137,6 +137,9 @@ export type EmailSummary = {
   id: number;
   kind: string;
   to: string;
+  // The order and the customer the email is about
+  orderId: number | null;
+  customer: string | null;
   subject: string;
   createdAt: string;
   sentAt: string | null;
@@ -149,6 +152,46 @@ export type EmailList = {
   items: EmailSummary[];
   pagination: Pagination;
   canSend: boolean;
+};
+
+export type EmailGrouping = "Order" | "Customer" | "Kind" | "Day";
+
+// Empty is every email
+export type EmailState = "" | "Unsent" | "Retrying" | "Failed";
+
+// Key opens the group: an order number ("none" for no order), an email address, a kind
+// or a day (yyyy-MM-dd)
+export type EmailGroup = {
+  key: string;
+  count: number;
+  sent: number;
+  failed: number;
+  retrying: number;
+  latestSubject: string;
+  customer: string | null;
+  latestAt: string;
+};
+
+export type EmailGroupList = {
+  items: EmailGroup[];
+  pagination: Pagination;
+  canSend: boolean;
+  // How the groups were made. Added by the client
+  by?: EmailGrouping;
+};
+
+export type EmailGroupParams = {
+  by: EmailGrouping;
+  searchTerm: string;
+  state: EmailState;
+  pageNumber: number;
+};
+
+// Without a key, every email
+export type EmailListParams = {
+  by: EmailGrouping;
+  key: string;
+  pageNumber?: number;
 };
 
 export type AdminOrderParams = {

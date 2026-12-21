@@ -17,7 +17,7 @@ public class EmailSender(
     ILogger<EmailSender> logger
 ) : BackgroundService
 {
-    private const int MaxAttempts = 6;
+    public const int MaxAttempts = 6;
     private const int BatchSize = 20;
     private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(20);
 
