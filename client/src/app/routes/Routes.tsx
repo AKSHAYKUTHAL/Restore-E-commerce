@@ -10,6 +10,8 @@ import NotFound from "../errors/NotFound";
 import CartPage from "../../features/cart/CartPage";
 import CheckoutPage from "../../features/checkout/CheckoutPage";
 import AccountPage from "../../features/account/AccountPage";
+import ForgotPasswordPage from "../../features/account/ForgotPasswordPage";
+import ResetPasswordPage from "../../features/account/ResetPasswordPage";
 import AuthPage from "../../features/account/AuthPage";
 import LoginForm from "../../features/account/LoginForm";
 import RegisterForm from "../../features/account/RegisterForm";
@@ -22,6 +24,7 @@ import AdminLayout from "../../features/admin/AdminLayout";
 import CustomersPage from "../../features/admin/analytics/CustomersPage";
 import OverviewPage from "../../features/admin/analytics/OverviewPage";
 import ProductSalesPage from "../../features/admin/analytics/ProductSalesPage";
+import EmailsPage from "../../features/admin/emails/EmailsPage";
 import HomeProductsPage from "../../features/admin/home/HomeProductsPage";
 import AdminOrderPage from "../../features/admin/orders/AdminOrderPage";
 import AdminOrdersPage from "../../features/admin/orders/AdminOrdersPage";
@@ -58,6 +61,7 @@ export const router = createBrowserRouter([
               { path: "products", element: <ProductsPage /> },
               { path: "reorder", element: <ReorderPage /> },
               { path: "home", element: <HomeProductsPage /> },
+              { path: "emails", element: <EmailsPage /> },
               { path: "orders", element: <AdminOrdersPage /> },
               { path: "orders/:id", element: <AdminOrderPage /> },
             ],
@@ -83,12 +87,15 @@ export const router = createBrowserRouter([
       { path: "catalog", element: <Catalog /> },
       { path: "catalog/:id", element: <ProductDetails /> },
       { path: "contacts", element: <HelpPage /> },
+      // Also when signed in, because the link can be opened anywhere
+      { path: "reset-password", element: <ResetPasswordPage /> },
       { path: "favourites", element: <FavouritesPage /> },
       { path: "cart", element: <CartPage /> },
 
       {
         element: <GuestOnly />,
         children: [
+          { path: "forgot-password", element: <ForgotPasswordPage /> },
           {
             element: <AuthPage />,
             children: [

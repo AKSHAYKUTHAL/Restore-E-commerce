@@ -44,6 +44,12 @@ export const passwordSchema = z.object({
   newPassword,
 });
 
+export const forgotSchema = z.object({ email });
+
+export const resetSchema = z.object({ newPassword });
+
+export type ForgotSchema = z.infer<typeof forgotSchema>;
+export type ResetSchema = z.infer<typeof resetSchema>;
 export type NameSchema = z.infer<typeof nameSchema>;
 export type LoginSchema = z.infer<typeof loginSchema>;
 export type RegisterSchema = z.infer<typeof registerSchema>;

@@ -5,9 +5,11 @@ import {
   Button,
   Checkbox,
   FormControlLabel,
+  Link as MuiLink,
   TextField,
 } from "@mui/material";
 import { useForm } from "react-hook-form";
+import { Link } from "react-router-dom";
 import PasswordField from "../../app/shared/components/PasswordField";
 import { getErrorMessage } from "../../lib/getErrorMessage";
 import { loginSchema, type LoginSchema } from "../../lib/schemas/accountSchemas";
@@ -60,16 +62,32 @@ export default function LoginForm() {
         error={!!errors.password}
         helperText={errors.password?.message}
       />
-      <FormControlLabel
-        control={
-          <Checkbox
-            defaultChecked
-            {...register("rememberMe")}
-          />
-        }
-        label="Keep me signed in on this device"
-        sx={{ my: -0.5 }}
-      />
+      <Box
+        sx={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          columnGap: 2,
+          my: -0.5,
+        }}
+      >
+        <FormControlLabel
+          control={
+            <Checkbox
+              defaultChecked
+              {...register("rememberMe")}
+            />
+          }
+          label="Keep me signed in"
+        />
+        <MuiLink
+          component={Link}
+          to="/forgot-password"
+        >
+          Forgot your password?
+        </MuiLink>
+      </Box>
       <Button
         type="submit"
         variant="contained"

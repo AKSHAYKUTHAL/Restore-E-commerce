@@ -61,6 +61,24 @@ public record AdminOrdersDto(
     OrderCountsDto Counts
 );
 
+public record EmailSummaryDto(
+    int Id,
+    string Kind,
+    string To,
+    string Subject,
+    DateTime CreatedAt,
+    DateTime? SentAt,
+    int Attempts,
+    string? LastError
+);
+
+// Whether an email service is set up, so emails are really sent
+public record EmailListDto(
+    List<EmailSummaryDto> Items,
+    PaginationMetadata Pagination,
+    bool CanSend
+);
+
 public record AdminOrderDto(OrderDto Order, string PaymentIntentId, bool StockReturned);
 
 public class ShippingDto

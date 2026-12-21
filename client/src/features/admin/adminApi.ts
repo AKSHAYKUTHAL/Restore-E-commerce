@@ -11,6 +11,7 @@ import type {
   Analytics,
   Attention,
   CustomerAnalytics,
+  EmailList,
   IAdminProduct,
   Period,
   ProductAnalytics,
@@ -118,6 +119,18 @@ export const adminApi = createApi({
     fetchReorderList: builder.query<ReorderList, void>({
       query: () => "admin/reorder",
       providesTags: ["Products", "Orders"],
+    }),
+    fetchEmails: builder.query<EmailList, number>({
+      query: (pageNumber) => ({
+        url: "admin/emails",
+        params: { pageNumber, pageSize: 20 },
+      }),
+    }),
+    fetchEmail: builder.query<string, number>({
+      query: (id) => ({
+        url: `admin/emails/${id}`,
+        responseHandler: "text",
+      }),
     }),
     fetchAdminOrders: builder.query<AdminOrders, AdminOrderParams>({
       query: (params) => ({
@@ -250,6 +263,8 @@ export const {
   useSaveHomeProductsMutation,
   useFetchStockHistoryQuery,
   useFetchReorderListQuery,
+  useFetchEmailsQuery,
+  useFetchEmailQuery,
   useFetchAdminOrdersQuery,
   useFetchAdminOrderQuery,
   useShipOrderMutation,

@@ -133,6 +133,24 @@ export type ReorderProduct = {
 // Days is the period that the sales and the suggestions are about
 export type ReorderList = { days: number; products: ReorderProduct[] };
 
+export type EmailSummary = {
+  id: number;
+  kind: string;
+  to: string;
+  subject: string;
+  createdAt: string;
+  sentAt: string | null;
+  attempts: number;
+  lastError: string | null;
+};
+
+// Whether an email service is set up, so emails are really sent
+export type EmailList = {
+  items: EmailSummary[];
+  pagination: Pagination;
+  canSend: boolean;
+};
+
 export type AdminOrderParams = {
   searchTerm: string;
   status: string;

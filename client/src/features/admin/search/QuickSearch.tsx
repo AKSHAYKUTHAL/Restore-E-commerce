@@ -47,6 +47,7 @@ const pages = [
   { title: "Products on sale", to: "/admin/products?view=Sale", words: "" },
   { title: "Reorder", to: "/admin/reorder", words: "low stock buy" },
   { title: "Home page", to: "/admin/home", words: "favourites" },
+  { title: "Emails", to: "/admin/emails", words: "mail sent customers" },
 ];
 
 const MAX_RESULTS = 5;

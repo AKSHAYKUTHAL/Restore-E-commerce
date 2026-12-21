@@ -31,6 +31,26 @@ public class RegisterDto
     public bool RememberMe { get; set; }
 }
 
+public class ForgotPasswordDto
+{
+    [Required]
+    [StringLength(256)]
+    public string Email { get; set; } = string.Empty;
+}
+
+public class ResetPasswordDto
+{
+    [Required]
+    public string Email { get; set; } = string.Empty;
+
+    [Required]
+    public string Token { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(100)]
+    public string NewPassword { get; set; } = string.Empty;
+}
+
 public class UpdateProfileDto
 {
     [Required]

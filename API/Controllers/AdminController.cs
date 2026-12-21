@@ -23,6 +23,7 @@ public class AdminController(
     OrdersService orders,
     PaymentsService payments,
     BulkProductsService bulkProducts,
+    Microsoft.Extensions.Options.IOptions<EmailSettings> emailSettings,
     ILogger<AdminController> logger
 ) : BaseApiController
 {
@@ -164,6 +165,41 @@ public class AdminController(
     [HttpGet("reorder")]
     public async Task<ActionResult<ReorderListDto>> GetReorderList() =>
         await analytics.GetReorderList();
+
+    /// <summary>Every email of the shop, newest first, and whether it was sent.</summary>
+    [HttpGet("emails")]
+    public async Task<ActionResult<EmailListDto>> GetEmails([FromQuery] PaginationParams pages)
+    {
+        var page = await PagedList<EmailSummaryDto>.ToPagedList(
+            context
+                .EmailMessages.OrderByDescending(x => x.Id)
+                .Select(x => new EmailSummaryDto(
+                    x.Id,
+                    x.Kind,
+                    x.To,
+                    x.Subject,
+                    x.CreatedAt,
+                    x.SentAt,
+                    x.Attempts,
+                    x.LastError
+                )),
+            pages.PageNumber,
+            pages.PageSize
+        );
+
+        return new EmailListDto(page, page.Metadata, emailSettings.Value.CanSend);
+    }
+
+    [HttpGet("emails/{id:int}")]
+    public async Task<ActionResult<string>> GetEmail(int id)
+    {
+        var html = await context
+            .EmailMessages.Where(x => x.Id == id)
+            .Select(x => x.Html)
+            .FirstOrDefaultAsync();
+
+        return html == null ? NotFound() : Content(html, "text/html");
+    }
 
     [HttpGet("orders")]
     public async Task<ActionResult<AdminOrdersDto>> GetOrders(
