@@ -9,25 +9,52 @@ namespace API.Controllers;
 
 public class AccountController(SignInManager<User> signInManager) : BaseApiController
 {
+    private const string TooManyTries = "Too many tries. Please wait 5 minutes and try again.";
+
+    [HttpPost("login")]
+    public async Task<ActionResult> Login(LoginDto loginDto)
+    {
+        // The user name of every account is its email
+        var result = await signInManager.PasswordSignInAsync(
+            loginDto.Email.Trim(),
+            loginDto.Password,
+            loginDto.RememberMe,
+            lockoutOnFailure: true
+        );
+
+        if (result.Succeeded)
+            return NoContent();
+
+        return Unauthorized(
+            result.IsLockedOut ? TooManyTries : "The email or the password is wrong."
+        );
+    }
+
+    /// <summary>Creates an account and signs in to it.</summary>
     [HttpPost("register")]
     public async Task<ActionResult> RegisterUser(RegisterDto registerDto)
     {
-        var user = new User { UserName = registerDto.Email, Email = registerDto.Email };
+        var email = registerDto.Email.Trim();
+        var user = new User
+        {
+            UserName = email,
+            Email = email,
+            FullName = registerDto.Name.Trim(),
+        };
 
         var result = await signInManager.UserManager.CreateAsync(user, registerDto.Password);
 
         if (!result.Succeeded)
-        {
-            foreach (var error in result.Errors)
-            {
-                ModelState.AddModelError(error.Code, error.Description);
-            }
-
-            return ValidationProblem();
-        }
+            return BadRequest(
+                result.Errors.Any(x => x.Code is "DuplicateUserName" or "DuplicateEmail")
+                    ? "There is already an account with this email. Sign in instead."
+                    : Describe(result)
+            );
 
         await signInManager.UserManager.AddToRoleAsync(user, "Member");
-        return Ok();
+        await signInManager.SignInAsync(user, registerDto.RememberMe);
+
+        return NoContent();
     }
 
     [HttpGet("user-info")]
@@ -48,6 +75,7 @@ public class AccountController(SignInManager<User> signInManager) : BaseApiContr
             {
                 user.Email,
                 user.UserName,
+                Name = user.FullName,
                 Roles = roles,
             }
         );
@@ -57,6 +85,61 @@ public class AccountController(SignInManager<User> signInManager) : BaseApiContr
     public async Task<ActionResult> Logout()
     {
         await signInManager.SignOutAsync();
+
+        return NoContent();
+    }
+
+    [Authorize]
+    [HttpPut("profile")]
+    public async Task<ActionResult> UpdateProfile(UpdateProfileDto profileDto)
+    {
+        var user = await signInManager.UserManager.GetUserAsync(User);
+
+        if (user == null)
+            return Unauthorized();
+
+        user.FullName = profileDto.Name.Trim();
+
+        var result = await signInManager.UserManager.UpdateAsync(user);
+
+        return result.Succeeded ? NoContent() : BadRequest(Describe(result));
+    }
+
+    /// <summary>
+    /// Changes the password and stays signed in here. Other devices are signed out within
+    /// half an hour.
+    /// </summary>
+    [Authorize]
+    [HttpPut("password")]
+    public async Task<ActionResult> ChangePassword(ChangePasswordDto passwordDto)
+    {
+        var user = await signInManager.UserManager.GetUserAsync(User);
+
+        if (user == null)
+            return Unauthorized();
+
+        // Counts wrong tries, so someone at an open computer can't keep guessing
+        var check = await signInManager.CheckPasswordSignInAsync(
+            user,
+            passwordDto.CurrentPassword,
+            lockoutOnFailure: true
+        );
+
+        if (!check.Succeeded)
+            return BadRequest(
+                check.IsLockedOut ? TooManyTries : "Your current password is wrong."
+            );
+
+        var result = await signInManager.UserManager.ChangePasswordAsync(
+            user,
+            passwordDto.CurrentPassword,
+            passwordDto.NewPassword
+        );
+
+        if (!result.Succeeded)
+            return BadRequest(Describe(result));
+
+        await signInManager.RefreshSignInAsync(user);
 
         return NoContent();
     }
@@ -96,4 +179,7 @@ public class AccountController(SignInManager<User> signInManager) : BaseApiContr
 
         return address;
     }
+
+    private static string Describe(IdentityResult result) =>
+        string.Join(" ", result.Errors.Select(x => x.Description));
 }

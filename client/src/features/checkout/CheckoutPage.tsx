@@ -4,10 +4,9 @@ import {
   Grid2,
   Skeleton,
   Typography,
-  useTheme,
 } from "@mui/material";
 import { Elements } from "@stripe/react-stripe-js";
-import { loadStripe, type StripeElementsOptions } from "@stripe/stripe-js";
+import type { StripeElementsOptions } from "@stripe/stripe-js";
 import { useEffect, useMemo, useRef } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -15,6 +14,7 @@ import {
   toProblem,
   voucherRemoved,
 } from "../../lib/checkoutProblem";
+import { stripePromise, useStripeStyle } from "../../lib/stripe";
 import LoadError from "../../app/shared/components/LoadError";
 import { useFetchAddressQuery } from "../account/accountApi";
 import { useFetchCartQuery } from "../cart/cartApi";
@@ -23,10 +23,8 @@ import CheckoutForm from "./CheckoutForm";
 import CheckoutProblem from "./CheckoutProblem";
 import CheckoutSummary from "./CheckoutSummary";
 
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PK);
-
 export default function CheckoutPage() {
-  const { palette } = useTheme();
+  const style = useStripeStyle();
   const {
     data: cart,
     isLoading: cartLoading,
@@ -49,39 +47,10 @@ export default function CheckoutPage() {
 
   const clientSecret = checkout?.clientSecret;
 
-  // Gives Stripe's own fields the colours and font of the shop
-  const options = useMemo<StripeElementsOptions | undefined>(() => {
-    if (!clientSecret) return undefined;
-
-    return {
-      clientSecret,
-      fonts: [
-        {
-          cssSrc:
-            "https://fonts.googleapis.com/css2?family=Archivo:wght@400..700",
-        },
-      ],
-      appearance: {
-        theme: palette.mode === "dark" ? "night" : "stripe",
-        labels: "floating",
-        variables: {
-          fontFamily: "Archivo, system-ui, sans-serif",
-          colorPrimary: palette.primary.main,
-          colorBackground: palette.background.paper,
-          colorText: palette.text.primary,
-          colorTextSecondary: palette.text.secondary,
-          colorDanger: palette.error.main,
-          borderRadius: "8px",
-        },
-        rules: {
-          ".Input": {
-            border: `1px solid ${palette.divider}`,
-            boxShadow: "none",
-          },
-        },
-      },
-    };
-  }, [clientSecret, palette]);
+  const options = useMemo<StripeElementsOptions | undefined>(
+    () => (clientSecret ? { clientSecret, ...style } : undefined),
+    [clientSecret, style],
+  );
 
   if (cartFailed && !cart)
     return (

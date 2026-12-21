@@ -1,100 +1,100 @@
-import { useForm } from "react-hook-form";
-import { useRegisterMutation } from "./accountApi";
-import AuthLayout from "./AuthLayout";
+import { zodResolver } from "@hookform/resolvers/zod";
+import {
+  Alert,
+  Box,
+  Button,
+  Checkbox,
+  FormControlLabel,
+  TextField,
+} from "@mui/material";
+import { useForm, useWatch } from "react-hook-form";
+import PasswordField from "../../app/shared/components/PasswordField";
+import { getErrorMessage } from "../../lib/getErrorMessage";
 import {
   registerSchema,
   type RegisterSchema,
-} from "../../lib/schemas/registerSchema";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Box,
-  Typography,
-  TextField,
-  Button,
-} from "@mui/material";
-import { Link } from "react-router-dom";
+} from "../../lib/schemas/accountSchemas";
+import { useRegisterMutation, useUserInfoQuery } from "./accountApi";
+import PasswordRules from "./PasswordRules";
+import { useAuthEmail } from "./useAuthEmail";
 
 export default function RegisterForm() {
-  const [registerUser] = useRegisterMutation();
+  const { email, setEmail } = useAuthEmail();
+  const [createAccount, { isLoading, error }] = useRegisterMutation();
+  // A new account is signed in at once, and GuestOnly then takes them onwards
+  const { isFetching } = useUserInfoQuery();
 
   const {
+    control,
     register,
     handleSubmit,
-    setError,
-    formState: { errors, isValid, isSubmitting },
+    formState: { errors },
   } = useForm<RegisterSchema>({
     mode: "onTouched",
     resolver: zodResolver(registerSchema),
+    defaultValues: { name: "", email, password: "", rememberMe: true },
   });
-
-  const onSubmit = async (data: RegisterSchema) => {
-    try {
-      await registerUser(data).unwrap();
-    } catch (error) {
-      const apiError = error as { message: string };
-      if (apiError.message && typeof apiError.message === "string") {
-        const errorArray = apiError.message.split(",");
-
-        errorArray.forEach((e) => {
-          if (e.includes("Password")) {
-            setError("password", { message: e });
-          } else if (e.includes("Email")) {
-            setError("email", { message: e });
-          }
-        });
-      }
-    }
-  };
+  const password = useWatch({ control, name: "password" });
 
   return (
-    <AuthLayout
-      title="Create your account"
-      description="You need one to check out and follow your orders."
+    <Box
+      component="form"
+      noValidate
+      onSubmit={handleSubmit((data) => void createAccount(data))}
+      sx={{ display: "grid", gap: 2.5 }}
     >
-      <Box
-        component="form"
-        onSubmit={handleSubmit(onSubmit)}
-        width="100%"
-        display="flex"
-        flexDirection="column"
-        gap={3}
+      {error && !isLoading && (
+        <Alert severity="error">
+          {getErrorMessage(
+            error,
+            "Creating your account didn't work. Please try again.",
+          )}
+        </Alert>
+      )}
+      <TextField
+        fullWidth
+        label="Your name"
+        autoComplete="name"
+        autoFocus
+        {...register("name")}
+        error={!!errors.name}
+        helperText={errors.name?.message}
+      />
+      <TextField
+        fullWidth
+        label="Email"
+        type="email"
+        autoComplete="username"
+        {...register("email", { onChange: (e) => setEmail(e.target.value) })}
+        error={!!errors.email}
+        helperText={errors.email?.message}
+      />
+      <PasswordField
+        label="Password"
+        autoComplete="new-password"
+        {...register("password")}
+        error={!!errors.password}
+        helperText={errors.password?.message}
+      />
+      <PasswordRules password={password} />
+      <FormControlLabel
+        control={
+          <Checkbox
+            defaultChecked
+            {...register("rememberMe")}
+          />
+        }
+        label="Keep me signed in on this device"
+        sx={{ my: -0.5 }}
+      />
+      <Button
+        type="submit"
+        variant="contained"
+        size="large"
+        loading={isLoading || isFetching}
       >
-        <TextField
-          fullWidth
-          label="Email"
-          autoFocus
-          {...register("email")}
-          error={!!errors.email}
-          helperText={errors.email?.message}
-        />
-        <TextField
-          fullWidth
-          label="Password"
-          type="password"
-          {...register("password")}
-          error={!!errors.password}
-          helperText={errors.password?.message}
-        />
-        <Button
-          disabled={isSubmitting || !isValid}
-          variant="contained"
-          size="large"
-          type="submit"
-        >
-          Register
-        </Button>
-        <Typography sx={{ textAlign: "center" }}>
-          Already have an account?
-          <Typography
-            component={Link}
-            to="/login"
-            color="primary"
-            sx={{ ml: 2 }}
-          >
-            Sign in here
-          </Typography>
-        </Typography>
-      </Box>
-    </AuthLayout>
+        Create account
+      </Button>
+    </Box>
   );
 }

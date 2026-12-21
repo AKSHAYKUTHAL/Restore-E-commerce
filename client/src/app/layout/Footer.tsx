@@ -48,6 +48,7 @@ export default function Footer() {
     {
       title: "Yours",
       links: [
+        { label: "Your account", to: "/account" },
         { label: "Your orders", to: "/orders" },
         { label: "Your favourites", to: "/favourites" },
         { label: "Cart", to: "/cart" },
