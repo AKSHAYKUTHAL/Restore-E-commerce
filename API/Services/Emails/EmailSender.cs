@@ -9,9 +9,11 @@ namespace API.Services.Emails;
 /// <summary>
 /// Sends the saved emails through Brevo, and tries again later when that fails. Without an
 /// API key it does nothing, and the emails stay readable in the admin area.
+/// It sleeps until an email is saved or a retry is due, so it doesn't keep the database awake.
 /// </summary>
 public class EmailSender(
     IServiceScopeFactory scopeFactory,
+    EmailSignal emailSaved,
     IHttpClientFactory httpClients,
     IOptions<EmailSettings> settings,
     ILogger<EmailSender> logger
@@ -19,7 +21,9 @@ public class EmailSender(
 {
     public const int MaxAttempts = 6;
     private const int BatchSize = 20;
-    private static readonly TimeSpan CheckInterval = TimeSpan.FromSeconds(20);
+
+    // When the database or Brevo can't be reached at all
+    private static readonly TimeSpan RetryAfter = TimeSpan.FromMinutes(5);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -29,21 +33,24 @@ public class EmailSender(
             return;
         }
 
-        using var timer = new PeriodicTimer(CheckInterval);
-
         try
         {
-            do
+            // Also once at the start, for emails that were saved while the app was stopped
+            while (!stoppingToken.IsCancellationRequested)
             {
+                TimeSpan? wait;
                 try
                 {
-                    await SendWaiting(stoppingToken);
+                    wait = await SendWaiting(stoppingToken);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogError(ex, "Failed to send emails");
+                    wait = RetryAfter;
                 }
-            } while (await timer.WaitForNextTickAsync(stoppingToken));
+
+                await emailSaved.Wait(wait, stoppingToken);
+            }
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
@@ -51,7 +58,11 @@ public class EmailSender(
         }
     }
 
-    private async Task SendWaiting(CancellationToken cancellationToken)
+    /// <summary>
+    /// Sends the emails that are due. Returns how long until the next one is, or null when
+    /// none is waiting.
+    /// </summary>
+    private async Task<TimeSpan?> SendWaiting(CancellationToken cancellationToken)
     {
         using var scope = scopeFactory.CreateScope();
         var context = scope.ServiceProvider.GetRequiredService<StoreContext>();
@@ -83,6 +94,17 @@ public class EmailSender(
             // One at a time, so a crash can't send an email twice
             await context.SaveChangesAsync(cancellationToken);
         }
+
+        if (waiting.Count == BatchSize)
+            return TimeSpan.Zero;
+
+        var next = await context
+            .EmailMessages.Where(x => x.SentAt == null && x.Attempts < MaxAttempts)
+            .OrderBy(x => x.NextAttemptAt)
+            .Select(x => (DateTime?)x.NextAttemptAt)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        return next - DateTime.UtcNow;
     }
 
     // Returns what went wrong, or null when it was sent
