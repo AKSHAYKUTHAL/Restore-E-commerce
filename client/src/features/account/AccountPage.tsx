@@ -1,6 +1,7 @@
 import { Box, Button, Skeleton, Typography } from "@mui/material";
 import { Link } from "react-router-dom";
 import { useUserInfoQuery } from "./accountApi";
+import NotificationSettings from "../notifications/NotificationSettings";
 import AddressSection from "./AddressSection";
 import PasswordSection from "./PasswordSection";
 import ProfileSection from "./ProfileSection";
@@ -51,7 +52,10 @@ export default function AccountPage() {
             <ProfileSection user={user} />
             <PasswordSection email={user.email} />
           </Box>
-          <AddressSection />
+          <Box sx={{ display: "grid", gap: 2.5 }}>
+            <AddressSection />
+            <NotificationSettings />
+          </Box>
         </Box>
       ) : (
         <Skeleton

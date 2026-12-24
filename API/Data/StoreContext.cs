@@ -16,6 +16,10 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<Order> Orders { get; set; }
     public required DbSet<StockChange> StockChanges { get; set; }
     public required DbSet<EmailMessage> EmailMessages { get; set; }
+    public required DbSet<Notification> Notifications { get; set; }
+
+    // Saved notifications that NotificationInterceptor still has to send to open pages
+    public HashSet<Notification> NotificationsToSend { get; } = [];
 
     protected override void OnModelCreating(ModelBuilder builder)
     {
@@ -53,6 +57,15 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             email.HasIndex(x => new { x.SentAt, x.NextAttemptAt });
             email.HasIndex(x => x.OrderId);
             email.HasIndex(x => x.Customer);
+        });
+
+        builder.Entity<Notification>(notification =>
+        {
+            notification.Property(x => x.CreatedAt).HasConversion(utc);
+            notification.Property(x => x.ReadAt).HasConversion(utc);
+            notification.HasIndex(x => new { x.UserId, x.CreatedAt });
+            notification.HasIndex(x => new { x.UserId, x.Kind, x.ReadAt });
+            notification.HasIndex(x => x.CreatedAt);
         });
 
         builder

@@ -10,4 +10,8 @@ public class User : IdentityUser
     public string? FullName { get; set; }
     public int? AddressId { get; set; }
     public Address? Address { get; set; }
+
+    // The kinds of notifications they turned off, separated by commas
+    [MaxLength(500)]
+    public string? MutedNotifications { get; set; }
 }

@@ -1,0 +1,196 @@
+using API.Data;
+using API.Entities;
+using API.Entities.OrderAggregate;
+using API.Services.Emails;
+using Microsoft.EntityFrameworkCore;
+using static API.Services.Emails.EmailLayout;
+using static API.Services.Notifications.NotificationKinds;
+
+namespace API.Services.Notifications;
+
+/// <summary>
+/// Writes the notifications of the bell. They are added to the context, so they are saved
+/// with the change that caused them. NotificationInterceptor then finds who they are for,
+/// and sends them to their open pages.
+/// </summary>
+public class Notifier(StoreContext context)
+{
+    public void OrderConfirmed(Order order) =>
+        ForCustomer(
+            order,
+            NotificationKinds.OrderConfirmed,
+            $"Order #{order.Id} is confirmed",
+            $"We've received your payment of {Money(order.GetTotal())}.",
+            $"/orders/{order.Id}"
+        );
+
+    public void PaymentFailed(Order order) =>
+        ForCustomer(
+            order,
+            NotificationKinds.PaymentFailed,
+            $"Payment for order #{order.Id} didn't go through",
+            "Nothing was charged. Your cart is saved, so you can try again.",
+            "/checkout"
+        );
+
+    public void OrderShipped(Order order)
+    {
+        var tracking = string.Join(
+            " ",
+            new[] { order.Carrier, order.TrackingNumber }.Where(x => !string.IsNullOrEmpty(x))
+        );
+        ForCustomer(
+            order,
+            NotificationKinds.OrderShipped,
+            $"Order #{order.Id} is on its way",
+            tracking == "" ? "It has left our warehouse." : $"Tracking: {tracking}",
+            $"/orders/{order.Id}"
+        );
+    }
+
+    public void OrderDelivered(Order order) =>
+        ForCustomer(
+            order,
+            NotificationKinds.OrderDelivered,
+            $"Order #{order.Id} has arrived",
+            "We hope you enjoy your new gear.",
+            $"/orders/{order.Id}"
+        );
+
+    public void OrderRefunded(Order order) =>
+        ForCustomer(
+            order,
+            NotificationKinds.OrderRefunded,
+            $"We've refunded order #{order.Id}",
+            $"{Money(order.GetTotal())} is on its way back to your card. It can take 5 to 10 days.",
+            $"/orders/{order.Id}"
+        );
+
+    public void PasswordChanged(User user) =>
+        context.Notifications.Add(
+            new Notification
+            {
+                ForEmail = user.Email,
+                Kind = NotificationKinds.PasswordChanged,
+                Title = "Your password was changed",
+                Text = "Wasn't you? Choose a new one on your account page right away.",
+                Link = "/account",
+            }
+        );
+
+    /// <summary>For the shop: an order was paid, or needs checking first.</summary>
+    public void NewOrder(Order order)
+    {
+        var isMismatch = order.OrderStatus == OrderStatus.PaymentMismatch;
+        var items = order.OrderItems.Sum(x => x.Quantity);
+        ForAdmins(
+            isMismatch ? CheckPayment : NotificationKinds.NewOrder,
+            isMismatch
+                ? $"Check order #{order.Id}"
+                : $"New order #{order.Id}: {Money(order.GetTotal())}",
+            isMismatch
+                ? "The amount paid doesn't match the total. Look it up in Stripe before you ship it."
+                : $"{order.ShippingAddress.Name} paid for {items} {(items == 1 ? "item" : "items")}.",
+            $"/admin/orders/{order.Id}",
+            order.Id
+        );
+    }
+
+    public void FailedPayment(Order order) =>
+        ForAdmins(
+            NotificationKinds.FailedPayment,
+            $"A payment failed for order #{order.Id}",
+            $"{order.BuyerEmail} can try again. Its items are back in stock until then.",
+            $"/admin/orders/{order.Id}",
+            order.Id,
+            $"#{order.Id}"
+        );
+
+    public void OrderReleased(Order order) =>
+        ForAdmins(
+            NotificationKinds.OrderReleased,
+            $"Order #{order.Id} wasn't paid in time",
+            "It was released, and its items are back in stock.",
+            $"/admin/orders/{order.Id}",
+            order.Id,
+            $"#{order.Id}"
+        );
+
+    public void EmailFailed(EmailMessage email) =>
+        ForAdmins(
+            NotificationKinds.EmailFailed,
+            "An email couldn't be sent",
+            $"\"{email.Subject}\" to {email.To}. It was tried {EmailSender.MaxAttempts} times.",
+            "/admin/emails?state=Failed",
+            email.OrderId,
+            email.To
+        );
+
+    /// <summary>The customer has paid after all, so an earlier failure no longer matters.</summary>
+    public Task ForgetFailedPayment(Order order) =>
+        context
+            .Notifications.Where(x =>
+                x.OrderId == order.Id
+                && x.Kind == NotificationKinds.PaymentFailed
+                && x.ReadAt == null
+            )
+            .ExecuteUpdateAsync(x => x.SetProperty(n => n.ReadAt, DateTime.UtcNow));
+
+    // A sale brought the stock down. Made by NotificationInterceptor, which sees every change
+    public static Notification LowStock(Product product) =>
+        new()
+        {
+            ForAdmins = true,
+            Kind = NotificationKinds.LowStock,
+            Title = $"{product.Name} is low on stock",
+            Text = $"{product.QuantityInStock} left. Time to reorder.",
+            Link = "/admin/products?view=Low",
+            Items = product.Name,
+        };
+
+    public static Notification OutOfStock(Product product) =>
+        new()
+        {
+            ForAdmins = true,
+            Kind = NotificationKinds.OutOfStock,
+            Title = $"{product.Name} is out of stock",
+            Text = "Customers can't buy it until you add stock.",
+            Link = "/admin/products?view=Out",
+            Items = product.Name,
+        };
+
+    private void ForCustomer(Order order, string kind, string title, string text, string link) =>
+        context.Notifications.Add(
+            new Notification
+            {
+                ForEmail = order.BuyerEmail,
+                Kind = kind,
+                Title = title,
+                Text = text,
+                Link = link,
+                OrderId = order.Id,
+            }
+        );
+
+    // The item is the name it has in a group of the same kind
+    private void ForAdmins(
+        string kind,
+        string title,
+        string text,
+        string link,
+        int? orderId,
+        string? item = null
+    ) =>
+        context.Notifications.Add(
+            new Notification
+            {
+                ForAdmins = true,
+                Kind = kind,
+                Title = title,
+                Text = text,
+                Link = link,
+                OrderId = orderId,
+                Items = item,
+            }
+        );
+}

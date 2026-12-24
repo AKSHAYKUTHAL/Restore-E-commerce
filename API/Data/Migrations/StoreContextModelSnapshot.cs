@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261221084820_AddEmailGroups";
+    public override string LastMigrationId => "20261224062531_AddNotifications";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -180,6 +180,64 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasIndex("SentAt", "NextAttemptAt");
 
                 b.ToTable("EmailMessages");
+            });
+
+        modelBuilder.Entity("API.Entities.Notification", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("Count")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Items")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("Kind")
+                    .IsRequired()
+                    .HasMaxLength(30)
+                    .HasColumnType("nvarchar(30)");
+
+                b.Property<string>("Link")
+                    .HasMaxLength(300)
+                    .HasColumnType("nvarchar(300)");
+
+                b.Property<int?>("OrderId")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("ReadAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Text")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
+                b.Property<string>("Title")
+                    .IsRequired()
+                    .HasMaxLength(200)
+                    .HasColumnType("nvarchar(200)");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("CreatedAt");
+
+                b.HasIndex("UserId", "CreatedAt");
+
+                b.HasIndex("UserId", "Kind", "ReadAt");
+
+                b.ToTable("Notifications");
             });
 
         modelBuilder.Entity("API.Entities.OrderAggregate.Order", b =>
@@ -449,6 +507,10 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset?>("LockoutEnd")
                     .HasColumnType("datetimeoffset");
 
+                b.Property<string>("MutedNotifications")
+                    .HasMaxLength(500)
+                    .HasColumnType("nvarchar(500)");
+
                 b.Property<string>("NormalizedEmail")
                     .HasMaxLength(256)
                     .HasColumnType("nvarchar(256)");
@@ -694,6 +756,17 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Navigation("Cart");
 
                 b.Navigation("Product");
+            });
+
+        modelBuilder.Entity("API.Entities.Notification", b =>
+            {
+                b.HasOne("API.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("User");
             });
 
         modelBuilder.Entity("API.Entities.OrderAggregate.Order", b =>

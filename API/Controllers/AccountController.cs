@@ -2,6 +2,7 @@ using API.Data;
 using API.DTOs;
 using API.Entities;
 using API.Services.Emails;
+using API.Services.Notifications;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -12,7 +13,8 @@ namespace API.Controllers;
 public class AccountController(
     SignInManager<User> signInManager,
     StoreContext context,
-    EmailOutbox emails
+    EmailOutbox emails,
+    Notifier notifications
 ) : BaseApiController
 {
     private const string TooManyTries = "Too many tries. Please wait 5 minutes and try again.";
@@ -148,6 +150,7 @@ public class AccountController(
             return BadRequest(Describe(result));
 
         emails.PasswordChanged(user);
+        notifications.PasswordChanged(user);
         await SaveEmails();
         await signInManager.RefreshSignInAsync(user);
 
@@ -198,6 +201,7 @@ public class AccountController(
         await signInManager.UserManager.SetLockoutEndDateAsync(user, null);
         await signInManager.UserManager.ResetAccessFailedCountAsync(user);
         emails.PasswordChanged(user);
+        notifications.PasswordChanged(user);
         await SaveEmails();
 
         return NoContent();

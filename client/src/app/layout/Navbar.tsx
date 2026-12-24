@@ -23,6 +23,7 @@ import { Link, useLocation } from "react-router-dom";
 import { useUserInfoQuery } from "../../features/account/accountApi";
 import { useFetchCartQuery } from "../../features/cart/cartApi";
 import { useFetchCategoriesQuery } from "../../features/catalog/catalogApi";
+import NotificationBell from "../../features/notifications/NotificationBell";
 import { useOpenCategory } from "../../lib/hooks/useOpenCategory";
 import { useAppDispatch, useAppSelector } from "../store/store";
 import LoadingBar from "./LoadingBar";
@@ -143,7 +144,10 @@ export default function Navbar() {
             sx={{ m: 1 }}
           />
         ) : user ? (
-          <UserMenu user={user} />
+          <>
+            <NotificationBell allLink="/notifications" />
+            <UserMenu user={user} />
+          </>
         ) : (
           <Button
             component={Link}
