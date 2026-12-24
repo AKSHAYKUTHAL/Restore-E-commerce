@@ -1,4 +1,4 @@
-import { format } from "date-fns";
+import { format, formatDistanceToNowStrict } from "date-fns";
 
 const pattern =
   /^(\d{1,4})[-/.](\d{1,2})[-/.](\d{1,4})(?:,? +(\d{1,2}):(\d{2})(?::\d{2})? *([ap]m)?)?$/i;
@@ -86,3 +86,11 @@ export const isSameMoment = (one: string | null, other: string | null) =>
   one === null || other === null ? one === other : isSameMinute(one, other);
 
 export const isPast = (moment: string) => Date.parse(moment) <= Date.now();
+
+// "Just now", or such as "5 minutes ago"
+export function timeAgo(date: string) {
+  const seconds = (Date.now() - new Date(date).getTime()) / 1000;
+  return seconds < 60
+    ? "Just now"
+    : formatDistanceToNowStrict(new Date(date), { addSuffix: true });
+}

@@ -17,6 +17,7 @@ import { Link, NavLink, useLocation } from "react-router-dom";
 import ThemeToggle from "../../app/layout/ThemeToggle";
 import UserMenu from "../../app/layout/UserMenu";
 import { useUserInfoQuery } from "../account/accountApi";
+import NotificationBell from "../notifications/NotificationBell";
 import { useFetchAttentionQuery } from "./adminApi";
 
 const insights = [
@@ -365,6 +366,12 @@ export default function AdminNav({
         }}
       >
         {user && <UserMenu user={user} />}
+        {isSmall && (
+          <NotificationBell
+            allLink="/admin/notifications"
+            isBeside
+          />
+        )}
         {!isSmall && (
           <Typography
             variant="body2"
@@ -374,6 +381,12 @@ export default function AdminNav({
           >
             {user?.email}
           </Typography>
+        )}
+        {!isSmall && (
+          <NotificationBell
+            allLink="/admin/notifications"
+            isBeside
+          />
         )}
         <ThemeToggle />
       </Box>

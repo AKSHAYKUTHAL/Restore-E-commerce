@@ -3,6 +3,7 @@ import { Box, Drawer, IconButton } from "@mui/material";
 import { useEffect, useState } from "react";
 import { Outlet } from "react-router-dom";
 import LoadingBar from "../../app/layout/LoadingBar";
+import NotificationBell from "../notifications/NotificationBell";
 import AdminNav from "./AdminNav";
 import QuickSearch from "./search/QuickSearch";
 
@@ -111,6 +112,7 @@ export default function AdminLayout() {
         >
           <Search />
         </IconButton>
+        <NotificationBell allLink="/admin/notifications" />
       </Box>
       <Drawer
         open={menuOpen}
@@ -122,7 +124,13 @@ export default function AdminLayout() {
         <IconButton
           aria-label="Close menu"
           onClick={() => setMenuOpen(false)}
-          sx={{ position: "absolute", zIndex: 1, top: 24, right: 12, color: "#fff" }}
+          sx={{
+            position: "absolute",
+            zIndex: 1,
+            top: 24,
+            right: 12,
+            color: "#fff",
+          }}
         >
           <Close />
         </IconButton>

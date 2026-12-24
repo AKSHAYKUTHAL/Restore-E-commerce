@@ -5,6 +5,7 @@ using API.Middleware;
 using API.RequestHelpers;
 using API.Services;
 using API.Services.Emails;
+using API.Services.Notifications;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -16,11 +17,14 @@ builder.Services.Configure<EmailSettings>(builder.Configuration.GetSection("Emai
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddHttpClient("brevo", x => x.Timeout = TimeSpan.FromSeconds(20));
 builder.Services.AddControllers();
-builder.Services.AddDbContext<StoreContext>(opt =>
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<NotificationInterceptor>();
+builder.Services.AddDbContext<StoreContext>((services, opt) =>
 {
     opt.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection"), sql =>
         sql.EnableRetryOnFailure(6, TimeSpan.FromSeconds(15), null)
     );
+    opt.AddInterceptors(services.GetRequiredService<NotificationInterceptor>());
 });
 
 builder.Services.AddCors();
@@ -38,6 +42,7 @@ builder.Services.AddScoped<BulkProductsService>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<DemoAccounts>();
 builder.Services.AddScoped<EmailOutbox>();
+builder.Services.AddScoped<Notifier>();
 // Wake the background jobs, which otherwise leave the database alone
 builder.Services.AddSingleton<OrderSignal>();
 builder.Services.AddSingleton<EmailSignal>();
@@ -71,6 +76,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapHub<NotificationHub>("api/hubs/notifications");
 app.MapGroup("api").MapIdentityApi<User>();
 // An unknown API address is an error. Without this it would get the web page and a 200 OK
 app.MapFallback("api/{**path}", () => Results.NotFound());

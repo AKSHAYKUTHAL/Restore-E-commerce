@@ -10,6 +10,7 @@ import { accountApi } from "../../features/account/accountApi";
 import { checkoutApi } from "../../features/checkout/CheckoutApi";
 import { orderApi } from "../../features/orders/orderApi";
 import { adminApi } from "../../features/admin/adminApi";
+import { notificationsApi } from "../../features/notifications/notificationsApi";
 
 export const store = configureStore({
   reducer: {
@@ -19,6 +20,7 @@ export const store = configureStore({
     [checkoutApi.reducerPath]: checkoutApi.reducer,
     [orderApi.reducerPath]: orderApi.reducer,
     [adminApi.reducerPath]: adminApi.reducer,
+    [notificationsApi.reducerPath]: notificationsApi.reducer,
     ui: uiSlice.reducer,
     catalog: catalogSlice.reducer,
   },
@@ -30,6 +32,7 @@ export const store = configureStore({
       checkoutApi.middleware,
       orderApi.middleware,
       adminApi.middleware,
+      notificationsApi.middleware,
       stockSyncMiddleware,
       sessionMiddleware,
     ),

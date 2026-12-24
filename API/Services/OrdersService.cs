@@ -4,6 +4,7 @@ using API.Entities;
 using API.Entities.OrderAggregate;
 using API.Extensions;
 using API.Services.Emails;
+using API.Services.Notifications;
 using Microsoft.EntityFrameworkCore;
 
 namespace API.Services;
@@ -18,6 +19,7 @@ public record PlaceOrderResult(Order? Order, string? Error);
 public class OrdersService(
     StoreContext context,
     EmailOutbox emails,
+    Notifier notifications,
     OrderSignal orderPlaced,
     ILogger<OrdersService> logger
 )
@@ -70,8 +72,13 @@ public class OrdersService(
 
         // A payment that doesn't match is checked first, so the customer hears nothing yet
         if (order.OrderStatus == OrderStatus.PaymentReceived)
+        {
             emails.OrderConfirmed(order);
+            notifications.OrderConfirmed(order);
+        }
         await emails.NewOrder(order);
+        notifications.NewOrder(order);
+        await notifications.ForgetFailedPayment(order);
 
         var cart = await context.Carts.FirstOrDefaultAsync(x =>
             x.PaymentIntentId == paymentIntentId
@@ -106,6 +113,16 @@ public class OrdersService(
             await ReleaseStock(order);
             context.RecordStockChanges(order, StockReason.OrderNotPaid);
             order.OrderStatus = OrderStatus.PaymentFailed;
+
+            // A canceled payment can't be tried again: it ran out of time, or the shop
+            // canceled it
+            if (intentCanceled)
+                notifications.OrderReleased(order);
+            else
+            {
+                notifications.PaymentFailed(order);
+                notifications.FailedPayment(order);
+            }
         }
 
         await context.SaveChangesAsync();
@@ -117,17 +134,21 @@ public class OrdersService(
             orderId,
             order =>
             {
+                if (order.OrderStatus is not (OrderStatus.PaymentReceived or OrderStatus.Shipped or OrderStatus.Delivered))
+                    return Task.FromResult<string?>("Only paid orders can be shipped");
+
+                // Before the email, which tells the customer how to follow it
+                order.Carrier = TrimToNull(carrier);
+                order.TrackingNumber = TrimToNull(trackingNumber);
+
                 if (order.OrderStatus == OrderStatus.PaymentReceived)
                 {
                     order.OrderStatus = OrderStatus.Shipped;
                     order.ShippedAt = DateTime.UtcNow;
                     emails.OrderShipped(order);
+                    notifications.OrderShipped(order);
                 }
-                else if (order.OrderStatus is not (OrderStatus.Shipped or OrderStatus.Delivered))
-                    return Task.FromResult<string?>("Only paid orders can be shipped");
 
-                order.Carrier = TrimToNull(carrier);
-                order.TrackingNumber = TrimToNull(trackingNumber);
                 return NoError;
             }
         );
@@ -146,6 +167,7 @@ public class OrdersService(
                 order.OrderStatus = OrderStatus.Delivered;
                 order.DeliveredAt = DateTime.UtcNow;
                 emails.OrderDelivered(order);
+                notifications.OrderDelivered(order);
                 return NoError;
             }
         );
@@ -196,7 +218,10 @@ public class OrdersService(
                     order.StockReturned = order.OrderStatus == OrderStatus.PaymentFailed;
                     // Only orders that were paid have money to give back
                     if (order.OrderStatus != OrderStatus.PaymentFailed)
+                    {
                         emails.OrderRefunded(order);
+                        notifications.OrderRefunded(order);
+                    }
                     order.OrderStatus = OrderStatus.Refunded;
                     order.RefundedAt = DateTime.UtcNow;
                 }
