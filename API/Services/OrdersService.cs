@@ -18,6 +18,7 @@ public record PlaceOrderResult(Order? Order, string? Error);
 public class OrdersService(
     StoreContext context,
     EmailOutbox emails,
+    OrderSignal orderPlaced,
     ILogger<OrdersService> logger
 )
 {
@@ -368,6 +369,9 @@ public class OrdersService(
         context.RecordStockChanges(order, StockReason.Order);
 
         await context.SaveChangesAsync();
+
+        // Its stock is released if it isn't paid in time
+        orderPlaced.Wake();
 
         return new(order, null);
     }

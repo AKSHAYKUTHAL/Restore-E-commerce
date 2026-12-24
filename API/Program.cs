@@ -38,6 +38,9 @@ builder.Services.AddScoped<BulkProductsService>();
 builder.Services.AddScoped<AnalyticsService>();
 builder.Services.AddScoped<DemoAccounts>();
 builder.Services.AddScoped<EmailOutbox>();
+// Wake the background jobs, which otherwise leave the database alone
+builder.Services.AddSingleton<OrderSignal>();
+builder.Services.AddSingleton<EmailSignal>();
 builder.Services.AddHostedService<AbandonedOrdersService>();
 builder.Services.AddHostedService<EmailSender>();
 builder

@@ -24,6 +24,7 @@ public class AdminController(
     PaymentsService payments,
     BulkProductsService bulkProducts,
     Microsoft.Extensions.Options.IOptions<EmailSettings> emailSettings,
+    EmailSignal emailSaved,
     ILogger<AdminController> logger
 ) : BaseApiController
 {
@@ -241,6 +242,7 @@ public class AdminController(
         }
 
         await context.SaveChangesAsync();
+        emailSaved.Wake();
         logger.LogInformation("Email {Id} will be sent again", id);
         return NoContent();
     }

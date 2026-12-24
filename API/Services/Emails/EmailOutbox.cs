@@ -17,9 +17,12 @@ namespace API.Services.Emails;
 public class EmailOutbox(
     StoreContext context,
     IOptions<EmailSettings> settings,
-    IHttpContextAccessor http
+    IHttpContextAccessor http,
+    EmailSignal emailSaved
 )
 {
+    private bool isWatchingSave;
+
     private string SiteUrl
     {
         get
@@ -204,6 +207,13 @@ public class EmailOutbox(
 
     private void Add(string kind, string to, int? orderId, string? customer, string subject, string title, string body)
     {
+        // The sender starts once the email is saved, and not before: with what caused it
+        if (!isWatchingSave)
+        {
+            context.SavedChanges += (_, _) => emailSaved.Wake();
+            isWatchingSave = true;
+        }
+
         var html = Page(title, body, SiteUrl);
         context.EmailMessages.Add(
             new EmailMessage
