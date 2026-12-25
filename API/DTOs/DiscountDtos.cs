@@ -1,5 +1,8 @@
+using System.Text.Json.Serialization;
+
 namespace API.DTOs;
 
+[JsonConverter(typeof(JsonStringEnumConverter<DiscountStatus>))]
 public enum DiscountStatus
 {
     Active,
