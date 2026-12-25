@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224062531_AddNotifications";
+    public override string LastMigrationId => "20261224080611_AddReviews";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -434,6 +434,66 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ProductId");
 
                 b.ToTable("ProductPhotos");
+            });
+
+        modelBuilder.Entity("API.Entities.Review", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<bool>("IsHidden")
+                    .HasColumnType("bit");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Rating")
+                    .HasColumnType("int");
+
+                b.Property<DateTime?>("RepliedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Reply")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<string>("Text")
+                    .HasMaxLength(2000)
+                    .HasColumnType("nvarchar(2000)");
+
+                b.Property<string>("Title")
+                    .HasMaxLength(100)
+                    .HasColumnType("nvarchar(100)");
+
+                b.Property<DateTime?>("UpdatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("ProductId", "UserId")
+                    .IsUnique();
+
+                b.HasIndex("ProductId", "IsHidden", "Rating");
+
+                b.ToTable("Reviews");
             });
 
         modelBuilder.Entity("API.Entities.StockChange", b =>
@@ -890,6 +950,25 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("API.Entities.Review", b =>
+            {
+                b.HasOne("API.Entities.Product", "Product")
+                    .WithMany("Reviews")
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("API.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Product");
+
+                b.Navigation("User");
+            });
+
         modelBuilder.Entity("API.Entities.StockChange", b =>
             {
                 b.HasOne("API.Entities.OrderAggregate.Order", "Order")
@@ -980,6 +1059,8 @@ partial class StoreContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("API.Entities.Product", b =>
             {
                 b.Navigation("MorePhotos");
+
+                b.Navigation("Reviews");
             });
 #pragma warning restore 612, 618
     }

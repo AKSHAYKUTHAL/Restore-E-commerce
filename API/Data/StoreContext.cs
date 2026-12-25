@@ -17,6 +17,7 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<StockChange> StockChanges { get; set; }
     public required DbSet<EmailMessage> EmailMessages { get; set; }
     public required DbSet<Notification> Notifications { get; set; }
+    public required DbSet<Review> Reviews { get; set; }
 
     // Saved notifications that NotificationInterceptor still has to send to open pages
     public HashSet<Notification> NotificationsToSend { get; } = [];
@@ -57,6 +58,16 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             email.HasIndex(x => new { x.SentAt, x.NextAttemptAt });
             email.HasIndex(x => x.OrderId);
             email.HasIndex(x => x.Customer);
+        });
+
+        builder.Entity<Review>(review =>
+        {
+            review.Property(x => x.CreatedAt).HasConversion(utc);
+            review.Property(x => x.UpdatedAt).HasConversion(utc);
+            review.Property(x => x.RepliedAt).HasConversion(utc);
+            // One for each customer and product
+            review.HasIndex(x => new { x.ProductId, x.UserId }).IsUnique();
+            review.HasIndex(x => new { x.ProductId, x.IsHidden, x.Rating });
         });
 
         builder.Entity<Notification>(notification =>

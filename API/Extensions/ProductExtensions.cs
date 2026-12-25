@@ -101,6 +101,8 @@ public static class ProductExtensions
                 Colour = x.Product.Colour,
                 ColourGroup = x.Product.ColourGroup,
                 IsNew = x.Product.PublishedAt != null && x.Product.PublishedAt > newSince,
+                Rating = x.Product.Reviews.Where(r => !r.IsHidden).Average(r => (double?)r.Rating),
+                ReviewCount = x.Product.Reviews.Count(r => !r.IsHidden),
             });
     }
 
@@ -164,6 +166,15 @@ public static class ProductExtensions
                 .OrderByDescending(x => x.PublishedAt != null)
                 .ThenByDescending(x => x.PublishedAt)
                 .ThenByDescending(x => x.Id);
+
+        // Products without reviews come last
+        if (orderBy == "rating")
+            return query
+                .OrderByDescending(x =>
+                    x.Reviews.Where(r => !r.IsHidden).Average(r => (double?)r.Rating) ?? 0
+                )
+                .ThenByDescending(x => x.Reviews.Count(r => !r.IsHidden))
+                .ThenBy(x => x.Id);
 
         // Sales without an end come last
         if (orderBy == "endingSoon")

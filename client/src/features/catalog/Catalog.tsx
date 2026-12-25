@@ -28,6 +28,7 @@ const sortOptions = [
   { value: "priceDesc", label: "Price: high to low" },
   { value: "price", label: "Price: low to high" },
   { value: "newest", label: "Newest first" },
+  { value: "rating", label: "Top rated" },
 ];
 
 export default function Catalog() {
@@ -79,7 +80,10 @@ export default function Catalog() {
 
     return (
       <Box
-        sx={{ opacity: data && isFetching ? 0.5 : 1, transition: "opacity .2s" }}
+        sx={{
+          opacity: data && isFetching ? 0.5 : 1,
+          transition: "opacity .2s",
+        }}
       >
         <ProductList products={items} />
         {hasMore && (
