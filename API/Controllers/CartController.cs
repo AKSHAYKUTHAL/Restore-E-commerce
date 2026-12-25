@@ -93,10 +93,11 @@ public class CartController(
         if (cart == null || string.IsNullOrEmpty(cart.ClientSecret))
             return BadRequest("Unable to apply a coupon: cart not found or checkout not started");
 
-        var coupon = await discountService.GetCouponFromPromoCode(code);
+        var buyerEmail = User.Identity?.IsAuthenticated == true ? User.GetUsername() : null;
+        var (coupon, problem) = await discountService.GetVoucher(code, cart, buyerEmail);
 
         if (coupon == null)
-            return BadRequest("Invalid coupon code");
+            return BadRequest(problem);
 
         // Same coupon already on the cart: nothing to change
         if (cart.Coupon?.CouponId == coupon.CouponId)

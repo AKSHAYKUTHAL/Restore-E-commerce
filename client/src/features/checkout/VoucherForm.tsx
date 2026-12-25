@@ -7,9 +7,11 @@ import { useAddCouponMutation, useRemoveCouponMutation } from "../cart/cartApi";
 
 type Props = {
   coupon?: ICoupon | null;
+  // How much more the cart needs before the voucher gives its discount
+  shortBy?: number;
 };
 
-export default function VoucherForm({ coupon }: Props) {
+export default function VoucherForm({ coupon, shortBy = 0 }: Props) {
   const [code, setCode] = useState("");
   const [addCoupon, { isLoading: isAdding, error, reset }] =
     useAddCouponMutation();
@@ -29,8 +31,16 @@ export default function VoucherForm({ coupon }: Props) {
 
     return (
       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-        <Typography sx={{ flexGrow: 1, color: "success.main" }}>
-          <strong>{coupon.promotionCode}</strong> applied, {saving}
+        <Typography
+          sx={{
+            flexGrow: 1,
+            color: shortBy > 0 ? "warning.main" : "success.main",
+          }}
+        >
+          <strong>{coupon.promotionCode}</strong>{" "}
+          {shortBy > 0
+            ? `gives ${saving} when you spend ${currencyFormat(shortBy)} more`
+            : `applied, ${saving}`}
         </Typography>
         <Button
           size="small"

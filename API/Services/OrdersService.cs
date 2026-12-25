@@ -375,6 +375,25 @@ public class OrdersService(
             return new(null, "Your order has changed. Please check it before paying.");
         }
 
+        // Someone else may have just taken the last use
+        var voucher = discount > 0 ? cart.Coupon : null;
+
+        if (
+            voucher is { PromotionCodeId: not null, MaxRedemptions: not null }
+            && await DiscountService.CountUses(
+                context,
+                voucher.PromotionCodeId,
+                cart.PaymentIntentId
+            ) >= voucher.MaxRedemptions
+        )
+        {
+            context.ChangeTracker.Clear();
+            return new(
+                null,
+                $"Voucher {voucher.PromotionCode} has just been used up. Please remove it and check the new total."
+            );
+        }
+
         foreach (var item in cart.Items)
             item.Product.QuantityInStock -= item.Quantity;
 
@@ -403,6 +422,8 @@ public class OrdersService(
         order.Subtotal = subtotal;
         order.DeliveryFee = deliveryFee;
         order.Discount = discount;
+        order.PromotionCode = voucher?.PromotionCode;
+        order.PromotionCodeId = voucher?.PromotionCodeId;
 
         context.RecordStockChanges(order, StockReason.Order);
 

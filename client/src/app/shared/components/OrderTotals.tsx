@@ -6,6 +6,8 @@ type Props = {
   discount: number;
   deliveryFee: number;
   total: number;
+  // The voucher's code, shown beside the discount
+  voucher?: string | null;
 };
 
 export default function OrderTotals({
@@ -13,6 +15,7 @@ export default function OrderTotals({
   discount,
   deliveryFee,
   total,
+  voucher,
 }: Props) {
   return (
     <Box
@@ -30,7 +33,7 @@ export default function OrderTotals({
       <dd>{currencyFormat(subtotal)}</dd>
       {discount > 0 && (
         <>
-          <dt>Discount</dt>
+          <dt>Discount{voucher && ` (${voucher})`}</dt>
           <Box
             component="dd"
             sx={{ color: "success.main", fontWeight: 700 }}

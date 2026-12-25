@@ -19,7 +19,13 @@ export const useCart = () => {
 
   let discount = 0;
 
-  if (cart?.coupon) {
+  // Below the minimum spend the voucher stays on, without a discount (same as the API)
+  const voucherShortBy = Math.max(
+    0,
+    (cart?.coupon?.minimumAmount ?? 0) - subtotal,
+  );
+
+  if (cart?.coupon && voucherShortBy === 0) {
     if (cart.coupon.amountOff) {
       discount = cart.coupon.amountOff;
     } else if (cart.coupon.percentOff) {
@@ -44,6 +50,7 @@ export const useCart = () => {
     subtotal,
     deliveryFee,
     discount,
+    voucherShortBy,
     total,
     exceedsStock,
     clearCart,

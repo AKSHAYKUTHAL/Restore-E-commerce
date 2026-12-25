@@ -12,6 +12,13 @@ public class Order
     public long Subtotal { get; set; }
     public long DeliveryFee { get; set; }
     public long Discount { get; set; }
+
+    // The voucher used, so the shop can count each code's uses
+    [MaxLength(50)]
+    public string? PromotionCode { get; set; }
+
+    [MaxLength(255)]
+    public string? PromotionCodeId { get; set; }
     public required string PaymentIntentId { get; set; }
 
     // Checked on every update, so two changes at the same time can't both move the stock

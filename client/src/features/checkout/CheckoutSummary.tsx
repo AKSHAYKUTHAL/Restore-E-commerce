@@ -18,7 +18,8 @@ import { currencyFormat } from "../../lib/util";
 import VoucherForm from "./VoucherForm";
 
 export default function CheckoutSummary() {
-  const { cart, subtotal, deliveryFee, discount, total } = useCart();
+  const { cart, subtotal, deliveryFee, discount, voucherShortBy, total } =
+    useCart();
   const isWide = useMediaQuery((theme: Theme) => theme.breakpoints.up("md"));
   const [open, setOpen] = useState(false);
 
@@ -81,13 +82,17 @@ export default function CheckoutSummary() {
             />
           ))}
         </Box>
-        <VoucherForm coupon={cart?.coupon} />
+        <VoucherForm
+          coupon={cart?.coupon}
+          shortBy={voucherShortBy}
+        />
         <Divider sx={{ my: 2.5 }} />
         <OrderTotals
           subtotal={subtotal}
           discount={discount}
           deliveryFee={deliveryFee}
           total={total}
+          voucher={discount > 0 ? cart?.coupon?.promotionCode : null}
         />
       </Collapse>
     </Paper>

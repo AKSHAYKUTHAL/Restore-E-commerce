@@ -58,6 +58,7 @@ export default function OrderItems({
         discount={order.discount}
         deliveryFee={order.deliveryFee}
         total={order.total}
+        voucher={order.promotionCode}
       />
     </Paper>
   );
