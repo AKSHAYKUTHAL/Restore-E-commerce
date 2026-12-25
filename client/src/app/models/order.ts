@@ -7,6 +7,8 @@ export interface IOrder {
   subtotal: number;
   deliveryFee: number;
   discount: number;
+  // The voucher used. Older orders don't have it
+  promotionCode?: string | null;
   total: number;
   orderStatus: string;
   paymentSummary: IPaymentSummary;

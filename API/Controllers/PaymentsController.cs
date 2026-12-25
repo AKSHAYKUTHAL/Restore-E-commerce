@@ -32,7 +32,7 @@ public class PaymentsController(
 
         try
         {
-            if (cart.Coupon != null && !await discountService.IsStillValid(cart.Coupon))
+            if (cart.Coupon != null && await discountService.Recheck(cart, User.GetUsername()) != null)
             {
                 removedVoucher = cart.Coupon.PromotionCode;
                 cart.Coupon = null;

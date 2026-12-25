@@ -41,6 +41,8 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             order.Property(x => x.ShippedAt).HasConversion(utc);
             order.Property(x => x.DeliveredAt).HasConversion(utc);
             order.Property(x => x.RefundedAt).HasConversion(utc);
+            // Counts each voucher's uses
+            order.HasIndex(x => x.PromotionCodeId);
         });
 
         builder.Entity<Product>(product =>

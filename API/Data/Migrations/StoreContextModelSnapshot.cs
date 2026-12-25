@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261225043220_AddStockAlertsAndReturns";
+    public override string LastMigrationId => "20261225162039_AddDiscountCodeUses";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -276,6 +276,14 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasColumnType("nvarchar(max)");
 
+                b.Property<string>("PromotionCode")
+                    .HasMaxLength(50)
+                    .HasColumnType("nvarchar(50)");
+
+                b.Property<string>("PromotionCodeId")
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
                 b.Property<DateTime?>("RefundedAt")
                     .HasColumnType("datetime2");
 
@@ -298,6 +306,8 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .HasColumnType("nvarchar(100)");
 
                 b.HasKey("Id");
+
+                b.HasIndex("PromotionCodeId");
 
                 b.ToTable("Orders");
             });
@@ -891,6 +901,12 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                             .IsRequired()
                             .HasColumnType("nvarchar(max)");
 
+                        b1.Property<long?>("MaxRedemptions")
+                            .HasColumnType("bigint");
+
+                        b1.Property<long?>("MinimumAmount")
+                            .HasColumnType("bigint");
+
                         b1.Property<string>("Name")
                             .IsRequired()
                             .HasColumnType("nvarchar(max)");
@@ -902,6 +918,10 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                         b1.Property<string>("PromotionCode")
                             .IsRequired()
                             .HasColumnType("nvarchar(max)");
+
+                        b1.Property<string>("PromotionCodeId")
+                            .HasMaxLength(255)
+                            .HasColumnType("nvarchar(255)");
 
                         b1.HasKey("CartId");
 

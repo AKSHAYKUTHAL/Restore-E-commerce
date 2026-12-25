@@ -44,4 +44,8 @@ export interface ICoupon {
   percentOff?: number | null;
   promotionCode: string;
   couponId: string;
+  promotionCodeId?: string | null;
+  // The subtotal needed: below it the voucher stays, without a discount
+  minimumAmount?: number | null;
+  maxRedemptions?: number | null;
 }
