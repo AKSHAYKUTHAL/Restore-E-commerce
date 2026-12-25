@@ -111,10 +111,7 @@ export default function OrderActions({ data }: Props) {
             variant="contained"
             disabled={isBusy}
             onClick={() =>
-              run(
-                () => returnStock(id).unwrap(),
-                "The items are back in stock",
-              )
+              run(() => returnStock(id).unwrap(), "The items are back in stock")
             }
           >
             Put the items back in stock
@@ -149,6 +146,7 @@ export default function OrderActions({ data }: Props) {
       {dialog === "refund" && (
         <RefundDialog
           order={order}
+          returnedAmount={data.returnedAmount}
           isRefunding={refunding.isLoading}
           onRefund={(putBack) =>
             run(

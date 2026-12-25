@@ -14,6 +14,8 @@ import {
   TaskAlt,
   TimerOffOutlined,
   TrendingDown,
+  Inventory2Outlined,
+  AssignmentReturnOutlined,
 } from "@mui/icons-material";
 import { Box, ButtonBase, Typography, type SvgIconProps } from "@mui/material";
 import type { ComponentType } from "react";
@@ -41,6 +43,9 @@ const looks: Record<string, { icon: ComponentType<SvgIconProps>; tone: Tone }> =
     OrderReleased: { icon: TimerOffOutlined, tone: "plain" },
     NewReview: { icon: RateReviewOutlined, tone: "plain" },
     ReviewReply: { icon: ChatBubbleOutline, tone: "plain" },
+    BackInStock: { icon: Inventory2Outlined, tone: "good" },
+    ReturnUpdate: { icon: AssignmentReturnOutlined, tone: "plain" },
+    ReturnRequested: { icon: AssignmentReturnOutlined, tone: "plain" },
   };
 
 const toneColors: Record<Tone, string> = {

@@ -83,6 +83,7 @@ public static class OrderExtensions
                 OrderItems = order
                     .OrderItems.Select(item => new OrderItemDto
                     {
+                        Id = item.Id,
                         ProductId = item.ItemOrdered.ProductId,
                         Name = item.ItemOrdered.Name,
                         PictureUrl = item.ItemOrdered.PictureUrl,
@@ -116,6 +117,7 @@ public static class OrderExtensions
             OrderItems = order
                 .OrderItems.Select(item => new OrderItemDto
                 {
+                    Id = item.Id,
                     ProductId = item.ItemOrdered.ProductId,
                     Name = item.ItemOrdered.Name,
                     PictureUrl = item.ItemOrdered.PictureUrl,

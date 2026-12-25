@@ -1,5 +1,6 @@
 import {
   AddShoppingCart,
+  AssignmentReturnOutlined,
   GroupOutlined,
   HomeOutlined,
   InsertChartOutlined,
@@ -105,6 +106,14 @@ export default function AdminNav({
           label: "Reorder",
           to: "/admin/reorder",
           icon: AddShoppingCart,
+          search: "",
+          count: 0,
+          countLabel: "",
+        },
+        {
+          label: "Returns",
+          to: "/admin/returns",
+          icon: AssignmentReturnOutlined,
           search: "",
           count: 0,
           countLabel: "",

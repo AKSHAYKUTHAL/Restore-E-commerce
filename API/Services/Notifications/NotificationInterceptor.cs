@@ -3,20 +3,27 @@ using API.Data;
 using API.DTOs;
 using API.Entities;
 using API.Extensions;
+using API.RequestHelpers;
+using API.Services.Emails;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Options;
 
 namespace API.Services.Notifications;
 
 /// <summary>
 /// Runs on every save. Before it, it notices sales that bring a product low or out of stock,
-/// finds who each new notification is for, leaves out the kinds they turned off, and puts
+/// and stock that comes back for customers who asked about it. It finds who each new
+/// notification is for, leaves out the kinds they turned off, and puts
 /// one together with an unread one of the same kind. After it, it sends them to the pages
 /// of those users.
 /// </summary>
 public class NotificationInterceptor(
     IHubContext<NotificationHub> hub,
+    IOptions<EmailSettings> emailSettings,
+    IHttpContextAccessor http,
+    EmailSignal emailSaved,
     ILogger<NotificationInterceptor> logger
 ) : SaveChangesInterceptor
 {
@@ -74,9 +81,18 @@ public class NotificationInterceptor(
     {
         var drafts = new List<Notification>();
 
+        var restocked = new List<Product>();
         foreach (var entry in context.ChangeTracker.Entries<StockChange>().ToList())
-            if (entry.State == EntityState.Added && FromStockChange(entry.Entity) is { } draft)
-                drafts.Add(draft);
+            if (entry.State == EntityState.Added)
+            {
+                if (FromStockChange(entry.Entity) is { } draft)
+                    drafts.Add(draft);
+                else if (IsBackInStock(entry.Entity))
+                    restocked.Add(entry.Entity.Product);
+            }
+
+        if (restocked.Count > 0)
+            drafts.AddRange(await TellWaitingCustomers(context, restocked, cancellationToken));
 
         // Not saved as they are: they become one notification for each user
         foreach (var entry in context.ChangeTracker.Entries<Notification>().ToList())
@@ -158,6 +174,53 @@ public class NotificationInterceptor(
             : null;
 
         return draft != null && seenStockChanges.TryAdd(change, true) ? draft : null;
+    }
+
+    // Stock that came back for a product that shoppers can buy
+    private bool IsBackInStock(StockChange change)
+    {
+        var product = change.Product;
+        return change.Change > 0
+            && change.StockAfter > 0
+            && change.StockAfter - change.Change <= 0
+            && product != null
+            && product.IsInShop(DateTime.UtcNow)
+            && seenStockChanges.TryAdd(change, true);
+    }
+
+    // Emails the customers who asked, once, and returns their notifications
+    private async Task<List<Notification>> TellWaitingCustomers(
+        StoreContext context,
+        List<Product> products,
+        CancellationToken cancellationToken
+    )
+    {
+        var ids = products.Select(x => x.Id).ToList();
+        var alerts = await context
+            .StockAlerts.Include(x => x.User)
+            .Where(x => ids.Contains(x.ProductId) && x.NotifiedAt == null)
+            .ToListAsync(cancellationToken);
+
+        if (alerts.Count == 0)
+            return [];
+
+        var emails = new EmailOutbox(context, emailSettings, http, emailSaved);
+        var now = DateTime.UtcNow;
+        var notifications = new List<Notification>();
+
+        foreach (var alert in alerts)
+        {
+            var product = products.First(x => x.Id == alert.ProductId);
+            alert.NotifiedAt = now;
+
+            if (alert.User.Email is not { } email)
+                continue;
+
+            emails.BackInStock(product, alert.User);
+            notifications.Add(Notifier.BackInStock(product, email));
+        }
+
+        return notifications;
     }
 
     private static Task<List<Recipient>> Admins(

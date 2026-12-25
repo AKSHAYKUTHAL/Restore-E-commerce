@@ -52,6 +52,7 @@ public class Product
     public bool IsDeleted { get; set; }
 
     public List<Review> Reviews { get; set; } = [];
+    public List<StockAlert> StockAlerts { get; set; } = [];
 
     // Changed by SQL Server on every update, so conflicting stock changes are detected
     [Timestamp]

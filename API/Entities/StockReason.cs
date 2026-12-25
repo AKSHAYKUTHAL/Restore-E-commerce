@@ -19,4 +19,5 @@ public enum StockReason
     Order,
     OrderNotPaid,
     OrderRefunded,
+    Returned,
 }

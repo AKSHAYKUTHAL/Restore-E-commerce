@@ -237,14 +237,19 @@ public class OrdersService(
     /// For refunds Stripe tells us about, including ones made in its dashboard. Those don't
     /// say whether the items came back, so the stock is left to the admin.
     /// </summary>
-    public async Task MarkRefunded(string paymentIntentId)
+    /// <param name="amountRefunded">All that Stripe gave back for the payment so far</param>
+    public async Task MarkRefunded(string paymentIntentId, long amountRefunded)
     {
-        var orderId = await context
+        var order = await context
             .Orders.Where(x => x.PaymentIntentId == paymentIntentId)
-            .Select(x => (int?)x.Id)
+            .Select(x => new { x.Id, x.ReturnedAmount })
             .FirstOrDefaultAsync();
 
-        if (orderId is { } id && await MarkRefunded(id, returnStock: false) is { } error)
+        // Refunds of returned items: the returns already know about them
+        if (order == null || (order.ReturnedAmount > 0 && amountRefunded <= order.ReturnedAmount))
+            return;
+
+        if (await MarkRefunded(order.Id, returnStock: false) is { } error)
             throw new InvalidOperationException(error);
     }
 
@@ -275,7 +280,15 @@ public class OrdersService(
         if (order.StockReturned)
             return;
 
-        await ReleaseStock(order);
+        // Returned items that were put back already
+        var putBack = await context
+            .Returns.Where(x => x.OrderId == order.Id && x.StockReturned)
+            .SelectMany(x => x.Items)
+            .GroupBy(x => x.OrderItemId)
+            .Select(x => new { OrderItemId = x.Key, Quantity = x.Sum(i => i.Quantity) })
+            .ToDictionaryAsync(x => x.OrderItemId, x => x.Quantity);
+
+        await ReleaseStock(order, putBack);
         context.RecordStockChanges(order, StockReason.OrderRefunded, changedBy);
         order.StockReturned = true;
     }
@@ -406,15 +419,19 @@ public class OrdersService(
             .Orders.Include(x => x.OrderItems)
             .FirstOrDefaultAsync(x => x.PaymentIntentId == paymentIntentId);
 
-    private async Task ReleaseStock(Order order)
+    private async Task ReleaseStock(Order order, Dictionary<int, int>? putBack = null)
     {
         foreach (var item in order.OrderItems)
         {
+            var quantity = item.Quantity - (putBack?.GetValueOrDefault(item.Id) ?? 0);
+            if (quantity <= 0)
+                continue;
+
             // The product may have been deleted since the order was placed
             var product = await context.Products.FindAsync(item.ItemOrdered.ProductId);
 
             if (product != null)
-                product.QuantityInStock += item.Quantity;
+                product.QuantityInStock += quantity;
         }
     }
 

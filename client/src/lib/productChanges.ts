@@ -136,11 +136,15 @@ function reviewSale(
   const result = salePriceField.safeParse(text);
   if (!result.success) return result.error.issues[0].message;
 
-  const read = (typed: string | undefined, date: string | null, isEnd = false) =>
-    typed === undefined ? date : readMoment(typed, date, isEnd);
+  const read = (
+    typed: string | undefined,
+    date: string | null,
+    isEnd = false,
+  ) => (typed === undefined ? date : readMoment(typed, date, isEnd));
   const start = read(wanted.saleStart, product.saleStart);
   const end = read(wanted.saleEnd, product.saleEnd, true);
-  if (start === undefined) return `The sale start must be a date, ${dateExample}`;
+  if (start === undefined)
+    return `The sale start must be a date, ${dateExample}`;
   if (end === undefined) return `The sale end must be a date, ${dateExample}`;
 
   const sale: Sale = { price: result.data ?? 0, start, end };
@@ -415,6 +419,7 @@ const emptyProduct: IAdminProduct = {
   status: "Live",
   publishAt: null,
   isDeleted: false,
+  waitingForStock: 0,
 };
 
 /** The same for a product that doesn't exist yet, where nothing can be left out. */

@@ -28,6 +28,7 @@ export interface IShippingAddress {
 }
 
 export interface IOrderItem {
+  id: number;
   productId: number;
   name: string;
   pictureUrl: string;

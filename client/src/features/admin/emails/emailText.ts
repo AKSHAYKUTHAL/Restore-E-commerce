@@ -19,6 +19,11 @@ export const kindLabels: Record<string, string> = {
   Welcome: "Welcome",
   ResetPassword: "Reset password",
   PasswordChanged: "Password changed",
+  BackInStock: "Back in stock",
+  ReturnRequested: "Return request, to you",
+  ReturnApproved: "Return approved",
+  ReturnRejected: "Return refused",
+  ReturnRefunded: "Return refunded",
 };
 
 export const kindLabel = (kind: string) => kindLabels[kind] ?? kind;

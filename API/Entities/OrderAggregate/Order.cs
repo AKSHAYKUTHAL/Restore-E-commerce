@@ -32,6 +32,12 @@ public class Order
     [ConcurrencyCheck]
     public bool StockReturned { get; set; }
 
+    // Given back for returned items. A refund of the whole order only gives back the rest.
+    // Checked on update, so two refunds at the same time can't both count from the same amount
+    [ConcurrencyCheck]
+    public long ReturnedAmount { get; set; }
+    public List<ReturnRequest> Returns { get; set; } = [];
+
     public long GetTotal()
     {
         return Subtotal + DeliveryFee - Discount;

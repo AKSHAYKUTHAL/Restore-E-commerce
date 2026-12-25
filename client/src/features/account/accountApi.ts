@@ -10,7 +10,9 @@ import type {
   RegisterSchema,
   ResetSchema,
 } from "../../lib/schemas/accountSchemas";
+import { stockAlertApi } from "../catalog/stockAlertApi";
 import { orderApi } from "../orders/orderApi";
+import { returnsApi } from "../returns/returnsApi";
 
 // Someone else may have been signed in before
 const startSession = async (
@@ -21,6 +23,8 @@ const startSession = async (
     await api.queryFulfilled;
     api.dispatch(accountApi.util.invalidateTags(["UserInfo"]));
     api.dispatch(orderApi.util.resetApiState());
+    api.dispatch(returnsApi.util.resetApiState());
+    api.dispatch(stockAlertApi.util.invalidateTags(["StockAlert"]));
   } catch {
     // The form shows the error
   }
@@ -43,14 +47,22 @@ export const accountApi = createApi({
       onQueryStarted: startSession,
     }),
     forgotPassword: builder.mutation<void, ForgotSchema>({
-      query: (body) => ({ url: "account/forgot-password", method: "POST", body }),
+      query: (body) => ({
+        url: "account/forgot-password",
+        method: "POST",
+        body,
+      }),
       extraOptions: { hideErrorPopup: true },
     }),
     resetPassword: builder.mutation<
       void,
       ResetSchema & { email: string; token: string }
     >({
-      query: (body) => ({ url: "account/reset-password", method: "POST", body }),
+      query: (body) => ({
+        url: "account/reset-password",
+        method: "POST",
+        body,
+      }),
       extraOptions: { hideErrorPopup: true },
     }),
     updateProfile: builder.mutation<void, NameSchema>({

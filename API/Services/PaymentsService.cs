@@ -68,15 +68,17 @@ public class PaymentsService(IStripeClient stripe)
     }
 
     /// <summary>
-    /// Gives back everything that was paid. Safe to repeat: Stripe never refunds more than
-    /// the payment, and a payment that is already refunded counts as done.
+    /// Gives back what is left of a payment, or only the amount. Safe to repeat: Stripe never
+    /// refunds more than the payment, and a payment that is already refunded counts as done.
+    /// Partial refunds need a key that names them, so a repeat isn't a second refund.
     /// </summary>
-    public async Task Refund(string paymentIntentId)
+    public async Task Refund(string paymentIntentId, long? amount = null, string? key = null)
     {
         try
         {
             var refund = await refunds.CreateAsync(
-                new RefundCreateOptions { PaymentIntent = paymentIntentId }
+                new RefundCreateOptions { PaymentIntent = paymentIntentId, Amount = amount },
+                key == null ? null : new RequestOptions { IdempotencyKey = key }
             );
 
             if (refund.Status is "failed" or "canceled")

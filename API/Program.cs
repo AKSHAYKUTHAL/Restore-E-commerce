@@ -37,6 +37,7 @@ builder.Services.AddScoped<PaymentsService>();
 builder.Services.AddScoped<ImageService>();
 builder.Services.AddScoped<DiscountService>();
 builder.Services.AddScoped<OrdersService>();
+builder.Services.AddScoped<ReturnsService>();
 builder.Services.AddScoped<ProductPhotosService>();
 builder.Services.AddScoped<BulkProductsService>();
 builder.Services.AddScoped<AnalyticsService>();

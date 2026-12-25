@@ -33,6 +33,9 @@ public class AdminProductDto
     // Only for scheduled products
     public DateTime? PublishAt { get; set; }
     public bool IsDeleted { get; set; }
+
+    // Customers who asked to hear when it is back in stock
+    public int WaitingForStock { get; set; }
 }
 
 /// <summary>How many products each quick view holds.</summary>
@@ -100,7 +103,15 @@ public record EmailListDto(
     bool CanSend
 );
 
-public record AdminOrderDto(OrderDto Order, string PaymentIntentId, bool StockReturned);
+/// <param name="ReturnedAmount">Given back for returned items</param>
+/// <param name="Returns">How many returns the customer asked for</param>
+public record AdminOrderDto(
+    OrderDto Order,
+    string PaymentIntentId,
+    bool StockReturned,
+    long ReturnedAmount,
+    int Returns
+);
 
 public class ShippingDto
 {

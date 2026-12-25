@@ -14,6 +14,8 @@ import { currencyFormat } from "../../../lib/util";
 
 type Props = {
   order: IOrder;
+  // Given back already for returned items
+  returnedAmount?: number;
   isRefunding: boolean;
   onRefund: (returnStock: boolean) => void;
   onClose: () => void;
@@ -21,6 +23,7 @@ type Props = {
 
 export default function RefundDialog({
   order,
+  returnedAmount = 0,
   isRefunding,
   onRefund,
   onClose,
@@ -33,7 +36,9 @@ export default function RefundDialog({
   const amount =
     order.orderStatus === "PaymentMismatch"
       ? "everything they paid"
-      : currencyFormat(order.total);
+      : returnedAmount > 0
+        ? `the ${currencyFormat(order.total - returnedAmount)} that wasn't refunded for returns yet`
+        : currencyFormat(order.total);
 
   return (
     <Dialog

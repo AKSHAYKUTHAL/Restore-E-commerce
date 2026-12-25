@@ -62,7 +62,7 @@ public class Notifier(StoreContext context)
             order,
             NotificationKinds.OrderRefunded,
             $"We've refunded order #{order.Id}",
-            $"{Money(order.GetTotal())} is on its way back to your card. It can take 5 to 10 days.",
+            $"{Money(order.GetTotal() - order.ReturnedAmount)} is on its way back to your card. It can take 5 to 10 days.",
             $"/orders/{order.Id}"
         );
 
@@ -151,6 +151,47 @@ public class Notifier(StoreContext context)
             }
         );
 
+    /// <summary>For the shop: a customer wants to send items back.</summary>
+    public void ReturnRequested(ReturnRequest request, Order order)
+    {
+        var items = request.Items.Sum(x => x.Quantity);
+        ForAdmins(
+            NotificationKinds.ReturnRequested,
+            $"Return request for order #{order.Id}",
+            $"{order.ShippingAddress.Name} wants to send back {items} {(items == 1 ? "item" : "items")}: {ReturnReasons.Label(request.Reason)}.",
+            $"/admin/returns?search={order.Id}",
+            order.Id,
+            $"#{order.Id}"
+        );
+    }
+
+    public void ReturnApproved(ReturnRequest request, Order order) =>
+        ForCustomer(
+            order,
+            ReturnUpdate,
+            $"Your return for order #{order.Id} is approved",
+            Shorten(request.Answer) ?? "Send the items back to us. We'll refund you once they arrive.",
+            $"/orders/{order.Id}#returns"
+        );
+
+    public void ReturnRejected(ReturnRequest request, Order order) =>
+        ForCustomer(
+            order,
+            ReturnUpdate,
+            $"We can't accept your return for order #{order.Id}",
+            Shorten(request.Answer) ?? "Open your order to see why.",
+            $"/orders/{order.Id}#returns"
+        );
+
+    public void ReturnRefunded(ReturnRequest request, Order order) =>
+        ForCustomer(
+            order,
+            ReturnUpdate,
+            $"We've refunded your return for order #{order.Id}",
+            $"{Money(request.RefundAmount ?? 0)} is on its way back to your card. It can take 5 to 10 days.",
+            $"/orders/{order.Id}#returns"
+        );
+
     private static string? Shorten(string? text) =>
         text == null ? null
         : text.Length <= 140 ? text
@@ -175,6 +216,18 @@ public class Notifier(StoreContext context)
             Title = $"{product.Name} is low on stock",
             Text = $"{product.QuantityInStock} left. Time to reorder.",
             Link = "/admin/products?view=Low",
+            Items = product.Name,
+        };
+
+    // For a customer who asked to hear about it. Made by NotificationInterceptor too
+    public static Notification BackInStock(Product product, string email) =>
+        new()
+        {
+            ForEmail = email,
+            Kind = NotificationKinds.BackInStock,
+            Title = $"{product.Name} is back in stock",
+            Text = "You asked us to tell you. Get it before it sells out again.",
+            Link = $"/catalog/{product.Id}",
             Items = product.Name,
         };
 
