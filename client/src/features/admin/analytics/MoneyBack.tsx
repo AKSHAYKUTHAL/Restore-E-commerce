@@ -13,6 +13,10 @@ type Props = {
 const countOrders = (count: number) =>
   `${count.toLocaleString("en-US")} ${count === 1 ? "order" : "orders"}`;
 
+// Whole orders and returned items
+const countRefunds = (count: number) =>
+  `${count.toLocaleString("en-US")} ${count === 1 ? "refund" : "refunds"}`;
+
 /** Money that customers got back, or didn't have to pay. */
 export default function MoneyBack({ current, previous, days }: Props) {
   const withoutDiscounts = current.sales + current.discounts;
@@ -28,8 +32,8 @@ export default function MoneyBack({ current, previous, days }: Props) {
       before: previous.refunds,
       text:
         current.refundedOrders === 0
-          ? "No orders were refunded."
-          : `${countOrders(current.refundedOrders)}, not counted in sales.`,
+          ? "Nothing was refunded."
+          : `${countRefunds(current.refundedOrders)}. Refunded orders aren't counted in sales, returned items are.`,
     },
     {
       label: "Discounts",

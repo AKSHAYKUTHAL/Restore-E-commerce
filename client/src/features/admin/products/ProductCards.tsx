@@ -3,6 +3,7 @@ import type { IAdminProduct } from "../../../app/models/admin";
 import ProductPhoto from "../../../app/shared/components/ProductPhoto";
 import StatusLabel from "../../../app/shared/components/StatusLabel";
 import StockLabel from "../../../app/shared/components/StockLabel";
+import WaitingForStock from "./WaitingForStock";
 import { describeStatus } from "../../../lib/merchandising";
 import { currencyFormat } from "../../../lib/util";
 import { cardList } from "../components/listTable";
@@ -100,6 +101,7 @@ export default function ProductCards({
                 ) : (
                   <StockEditor product={product} />
                 )}
+                <WaitingForStock count={product.waitingForStock} />
               </Box>
               <Box sx={{ whiteSpace: "nowrap", mr: -1 }}>
                 <ProductMenu

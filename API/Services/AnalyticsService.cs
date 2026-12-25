@@ -423,11 +423,27 @@ public class AnalyticsService(StoreContext context)
             .Select(x => new
             {
                 RefundedAt = x.RefundedAt!.Value,
-                Amount = x.Subtotal + x.DeliveryFee - x.Discount,
+                // Returned items were refunded before, and are counted on their own
+                Amount = x.Subtotal + x.DeliveryFee - x.Discount - x.ReturnedAmount,
             })
             .ToListAsync();
 
-        return [.. refunds.Select(x => new Refund(days.ToLocal(x.RefundedAt), x.Amount))];
+        var returns = await context
+            .Returns.Where(x =>
+                x.Status == ReturnStatus.Refunded
+                && x.RefundedAt >= days.EarliestUtc
+                && x.RefundedAt < days.LatestUtc
+            )
+            .Select(x => new { RefundedAt = x.RefundedAt!.Value, Amount = x.RefundAmount ?? 0 })
+            .ToListAsync();
+
+        return
+        [
+            .. refunds
+                .Concat(returns)
+                .Where(x => x.Amount > 0)
+                .Select(x => new Refund(days.ToLocal(x.RefundedAt), x.Amount)),
+        ];
     }
 
     private async Task<List<UnpaidOrder>> GetUnpaidOrders(Days days)

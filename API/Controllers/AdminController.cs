@@ -293,9 +293,23 @@ public class AdminController(
         if (order == null)
             return NotFound();
 
-        var extra = await query.Select(x => new { x.PaymentIntentId, x.StockReturned }).FirstAsync();
+        var extra = await query
+            .Select(x => new
+            {
+                x.PaymentIntentId,
+                x.StockReturned,
+                x.ReturnedAmount,
+                Returns = x.Returns.Count,
+            })
+            .FirstAsync();
 
-        return new AdminOrderDto(order, extra.PaymentIntentId, extra.StockReturned);
+        return new AdminOrderDto(
+            order,
+            extra.PaymentIntentId,
+            extra.StockReturned,
+            extra.ReturnedAmount,
+            extra.Returns
+        );
     }
 
     [HttpPut("orders/{id:int}/shipping")]
@@ -315,7 +329,12 @@ public class AdminController(
     {
         var order = await context
             .Orders.Where(x => x.Id == id)
-            .Select(x => new { x.PaymentIntentId, x.OrderStatus })
+            .Select(x => new
+            {
+                x.PaymentIntentId,
+                x.OrderStatus,
+                Left = x.Subtotal + x.DeliveryFee - x.Discount - x.ReturnedAmount,
+            })
             .FirstOrDefaultAsync();
 
         if (order == null)
@@ -326,6 +345,9 @@ public class AdminController(
 
         if (order.OrderStatus == OrderStatus.Refunded)
             return BadRequest("This order is already refunded");
+
+        if (order.Left <= 0)
+            return BadRequest("Everything in this order was refunded through returns already");
 
         try
         {

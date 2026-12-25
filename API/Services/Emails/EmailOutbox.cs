@@ -2,6 +2,7 @@ using System.Text;
 using API.Data;
 using API.Entities;
 using API.Entities.OrderAggregate;
+using API.Extensions;
 using API.RequestHelpers;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -82,7 +83,7 @@ public class EmailOutbox(
             $"""
             {Paragraph($"Hi {E(FirstName(order))}, order #{order.Id} has been delivered. We hope you enjoy your new gear.")}
             {Button("View your order", $"{SiteUrl}/orders/{order.Id}")}
-            {Small($"Something not right? Reply within the return period, and we'll sort it out. <a href='{E(SiteUrl)}/contacts#returns'>How returns work</a>")}
+            {Small($"Something not right? You can send items back within {ReturnRules.ReturnDays} days, from your order page.")}
             """
         );
 
@@ -94,7 +95,7 @@ public class EmailOutbox(
             $"We've refunded order #{order.Id}",
             "Your refund is on its way",
             $"""
-            {Paragraph($"Hi {E(FirstName(order))}, we've refunded <strong>{Money(order.GetTotal())}</strong> for order #{order.Id}.")}
+            {Paragraph($"Hi {E(FirstName(order))}, we've refunded <strong>{Money(order.GetTotal() - order.ReturnedAmount)}</strong> for order #{order.Id}.")}
             {Paragraph("It can take 5 to 10 days before the money is back on your card.")}
             {Button("View your order", $"{SiteUrl}/orders/{order.Id}")}
             """
@@ -120,6 +121,87 @@ public class EmailOutbox(
                 """
             );
     }
+
+    /// <summary>For the shop: a customer wants to send items back.</summary>
+    public async Task ReturnRequested(ReturnRequest request, Order order)
+    {
+        foreach (var to in await AdminAddresses())
+            Add(
+                "ReturnRequested",
+                to,
+                order,
+                $"Return request for order #{order.Id}",
+                $"Return request for order #{order.Id}",
+                $"""
+                {Paragraph($"{E(order.ShippingAddress.Name)} ({E(order.BuyerEmail)}) wants to send items back. Reason: <strong>{E(ReturnReasons.Label(request.Reason))}</strong>.")}
+                {(request.Note == null ? "" : Paragraph($"\"{E(request.Note)}\""))}
+                {ReturnLines(request)}
+                {Button("Decide on it", $"{SiteUrl}/admin/returns?search={order.Id}")}
+                """
+            );
+    }
+
+    public void ReturnApproved(ReturnRequest request, Order order) =>
+        Add(
+            "ReturnApproved",
+            order.BuyerEmail,
+            order,
+            $"Your return for order #{order.Id} is approved",
+            "Your return is approved",
+            $"""
+            {Paragraph($"Hi {E(FirstName(order))}, you can send these items back to us:")}
+            {ReturnLines(request)}
+            {(request.Answer == null ? "" : Paragraph($"<strong>From the shop:</strong> {E(request.Answer)}"))}
+            {Paragraph("Pack them well, and put your order number in the parcel. We'll refund you as soon as they arrive.")}
+            {Button("View your order", $"{SiteUrl}/orders/{order.Id}#returns")}
+            """
+        );
+
+    public void ReturnRejected(ReturnRequest request, Order order) =>
+        Add(
+            "ReturnRejected",
+            order.BuyerEmail,
+            order,
+            $"About your return for order #{order.Id}",
+            "We can't accept this return",
+            $"""
+            {Paragraph($"Hi {E(FirstName(order))}, we're sorry, but we can't accept the return you asked for.")}
+            {(request.Answer == null ? "" : Paragraph($"<strong>Why:</strong> {E(request.Answer)}"))}
+            {ReturnLines(request)}
+            {Small("Questions? Just reply to this email.")}
+            """
+        );
+
+    public void ReturnRefunded(ReturnRequest request, Order order) =>
+        Add(
+            "ReturnRefunded",
+            order.BuyerEmail,
+            order,
+            $"We've refunded your return for order #{order.Id}",
+            "Your refund is on its way",
+            $"""
+            {Paragraph($"Hi {E(FirstName(order))}, we've refunded <strong>{Money(request.RefundAmount ?? 0)}</strong> for the items you sent back.")}
+            {ReturnLines(request)}
+            {Paragraph("It can take 5 to 10 days before the money is back on your card.")}
+            {Button("View your order", $"{SiteUrl}/orders/{order.Id}#returns")}
+            """
+        );
+
+    /// <summary>For a customer who asked to hear when a sold-out product is back.</summary>
+    public void BackInStock(Product product, User user) =>
+        Add(
+            "BackInStock",
+            user.Email!,
+            user,
+            $"{product.Name} is back in stock",
+            "It's back in stock",
+            $"""
+            {Paragraph($"Hi {E(user.FullName?.Split(' ')[0] ?? "there")}, you asked us to tell you when this is back. It is, but we don't know for how long.")}
+            {Items([(product.Name, Absolute(product.PictureUrl), 1, product.GetPrice(DateTime.UtcNow))], [])}
+            {Button("Get it now", $"{SiteUrl}/catalog/{product.Id}")}
+            {Small("We only send this once. Ask again on the product page if you miss it.")}
+            """
+        );
 
     public void Welcome(User user) =>
         Add(
@@ -190,6 +272,15 @@ public class EmailOutbox(
             totals
         );
     }
+
+    // The returned items, with what they cost
+    private string ReturnLines(ReturnRequest request) =>
+        Items(
+            request.Items.Select(x =>
+                (x.OrderItem.ItemOrdered.Name, Absolute(x.OrderItem.ItemOrdered.PictureUrl), x.Quantity, x.OrderItem.Price)
+            ),
+            request.RefundAmount is { } amount ? [("Refund", amount)] : []
+        );
 
     private static string FirstName(Order order) => order.ShippingAddress.Name.Split(' ')[0];
 

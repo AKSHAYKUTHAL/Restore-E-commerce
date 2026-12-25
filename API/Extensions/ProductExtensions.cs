@@ -151,6 +151,7 @@ public static class ProductExtensions
                         ? x.Product.PublishedAt
                         : null,
                 IsDeleted = x.Product.IsDeleted,
+                WaitingForStock = x.Product.StockAlerts.Count(alert => alert.NotifiedAt == null),
             });
 
     /// <param name="salesAt">For shoppers: sorts by what things cost at this time.</param>

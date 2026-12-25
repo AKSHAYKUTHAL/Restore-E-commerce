@@ -27,16 +27,12 @@ export interface IAdminProduct extends Omit<
   // Products with the same one are one model in several colours
   colourGroup: string | null;
   isDeleted: boolean;
+  // Customers who asked to hear when it is back in stock
+  waitingForStock: number;
 }
 
 export type ProductView =
-  | "All"
-  | "Sale"
-  | "Draft"
-  | "Low"
-  | "Out"
-  | "NoCost"
-  | "Deleted";
+  "All" | "Sale" | "Draft" | "Low" | "Out" | "NoCost" | "Deleted";
 
 export type AdminProductParams = {
   view: ProductView;
@@ -92,12 +88,7 @@ export type ProductChange = {
 };
 
 export type AdminStockReason =
-  | "Changed"
-  | "Delivery"
-  | "Damaged"
-  | "Lost"
-  | "Counted"
-  | "Import";
+  "Changed" | "Delivery" | "Damaged" | "Lost" | "Counted" | "Import";
 
 export type StockChange = {
   id: number;
@@ -109,7 +100,8 @@ export type StockChange = {
     | "NewProduct"
     | "Order"
     | "OrderNotPaid"
-    | "OrderRefunded";
+    | "OrderRefunded"
+    | "Returned";
   orderId: number | null;
   // Null when a customer or Stripe caused it
   changedBy: string | null;
@@ -220,6 +212,10 @@ export type AdminOrder = {
   paymentIntentId: string;
   // Only about refunded orders
   stockReturned: boolean;
+  // Given back for returned items
+  returnedAmount: number;
+  // How many returns the customer asked for
+  returns: number;
 };
 
 export type SalesSummary = {

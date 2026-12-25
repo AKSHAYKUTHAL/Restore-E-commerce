@@ -18,6 +18,8 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
     public required DbSet<EmailMessage> EmailMessages { get; set; }
     public required DbSet<Notification> Notifications { get; set; }
     public required DbSet<Review> Reviews { get; set; }
+    public required DbSet<StockAlert> StockAlerts { get; set; }
+    public required DbSet<ReturnRequest> Returns { get; set; }
 
     // Saved notifications that NotificationInterceptor still has to send to open pages
     public HashSet<Notification> NotificationsToSend { get; } = [];
@@ -68,6 +70,35 @@ public class StoreContext(DbContextOptions options) : IdentityDbContext<User>(op
             // One for each customer and product
             review.HasIndex(x => new { x.ProductId, x.UserId }).IsUnique();
             review.HasIndex(x => new { x.ProductId, x.IsHidden, x.Rating });
+        });
+
+        builder.Entity<StockAlert>(alert =>
+        {
+            alert.Property(x => x.CreatedAt).HasConversion(utc);
+            alert.Property(x => x.NotifiedAt).HasConversion(utc);
+            // One for each customer and product
+            alert.HasIndex(x => new { x.ProductId, x.UserId }).IsUnique();
+            alert.HasIndex(x => new { x.ProductId, x.NotifiedAt });
+        });
+
+        builder.Entity<ReturnRequest>(request =>
+        {
+            request.ToTable("Returns");
+            request.Property(x => x.CreatedAt).HasConversion(utc);
+            request.Property(x => x.DecidedAt).HasConversion(utc);
+            request.Property(x => x.RefundedAt).HasConversion(utc);
+            request.HasIndex(x => new { x.Status, x.CreatedAt });
+            request.HasMany(x => x.Items).WithOne().HasForeignKey(x => x.ReturnRequestId);
+        });
+
+        builder.Entity<ReturnItem>(item =>
+        {
+            item.ToTable("ReturnItems");
+            // An order item can't be removed while a return refers to it
+            item.HasOne(x => x.OrderItem)
+                .WithMany()
+                .HasForeignKey(x => x.OrderItemId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<Notification>(notification =>

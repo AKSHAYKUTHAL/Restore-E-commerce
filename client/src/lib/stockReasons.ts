@@ -22,6 +22,8 @@ export function describeStockChange({ reason, change }: StockChange) {
       return "wasn't paid";
     case "OrderRefunded":
       return "refunded, items put back";
+    case "Returned":
+      return "returned items put back";
     case "NewProduct":
       return "New product";
     case "Import":

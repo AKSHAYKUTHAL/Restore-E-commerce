@@ -21,6 +21,7 @@ import ColourDots from "./ColourDots";
 import DeliveryFacts from "./DeliveryFacts";
 import FavouriteButton from "./FavouriteButton";
 import PhotoGallery from "./PhotoGallery";
+import StockAlertButton from "./StockAlertButton";
 
 type Props = {
   product: IProduct;
@@ -262,6 +263,9 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
           >
             {renderBuying()}
           </Box>
+        )}
+        {stock <= 0 && inCart === 0 && !isPreview && (
+          <StockAlertButton productId={product.id} />
         )}
         <DeliveryFacts />
       </Grid2>

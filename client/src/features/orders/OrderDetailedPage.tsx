@@ -8,6 +8,7 @@ import OrderFacts from "./OrderFacts";
 import OrderItems from "./OrderItems";
 import OrderProgress from "./OrderProgress";
 import OrderStatusChip from "./OrderStatusChip";
+import OrderReturns from "../returns/OrderReturns";
 
 export default function OrderDetailedPage() {
   const { id } = useParams();
@@ -90,6 +91,7 @@ export default function OrderDetailedPage() {
         </Grid2>
         <Grid2 size={{ xs: 12, md: 6 }}>
           <OrderItems order={order} />
+          <OrderReturns order={order} />
         </Grid2>
       </Grid2>
     </>

@@ -10,7 +10,11 @@ import {
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadError from "../../../app/shared/components/LoadError";
 import { getOrderStatus } from "../../../lib/orderStatus";
-import { formatAddressString, formatPaymentString } from "../../../lib/util";
+import {
+  currencyFormat,
+  formatAddressString,
+  formatPaymentString,
+} from "../../../lib/util";
 import OrderItems from "../../orders/OrderItems";
 import OrderStatusChip from "../../orders/OrderStatusChip";
 import { useFetchAdminOrderQuery } from "../adminApi";
@@ -47,7 +51,8 @@ export default function AdminOrderPage() {
       />
     );
 
-  const { order, paymentIntentId, stockReturned } = data;
+  const { order, paymentIntentId, stockReturned, returnedAmount, returns } =
+    data;
   const { color, adminNote } = getOrderStatus(order.orderStatus);
 
   // Back to the list as it was filtered, unless this page was opened directly
@@ -107,6 +112,29 @@ export default function AdminOrderPage() {
           {stockReturned
             ? "The customer got their money back, and the items are back in stock."
             : "The customer got their money back. The items are not back in stock yet."}
+        </Alert>
+      )}
+
+      {returns > 0 && (
+        <Alert
+          severity="info"
+          sx={{ mb: 2.5, borderRadius: 3 }}
+          action={
+            <Button
+              component={Link}
+              to={`/admin/returns?search=${order.id}`}
+              color="inherit"
+              size="small"
+              sx={{ whiteSpace: "nowrap" }}
+            >
+              Open {returns === 1 ? "return" : "returns"}
+            </Button>
+          }
+        >
+          The customer asked to return items
+          {returns > 1 && ` ${returns} times`}.
+          {returnedAmount > 0 &&
+            ` ${currencyFormat(returnedAmount)} was refunded for them.`}
         </Alert>
       )}
 

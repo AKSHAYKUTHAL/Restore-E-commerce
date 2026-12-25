@@ -79,7 +79,7 @@ public class PaymentsController(
             {
                 // Partial refunds keep the order as it is
                 if (charge.Refunded && charge.PaymentIntentId != null)
-                    await ordersService.MarkRefunded(charge.PaymentIntentId);
+                    await ordersService.MarkRefunded(charge.PaymentIntentId, charge.AmountRefunded);
 
                 return Ok();
             }

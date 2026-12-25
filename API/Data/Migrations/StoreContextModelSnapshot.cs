@@ -16,7 +16,7 @@ partial class StoreContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261224080611_AddReviews";
+    public override string LastMigrationId => "20261225043220_AddStockAlertsAndReturns";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -279,6 +279,10 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Property<DateTime?>("RefundedAt")
                     .HasColumnType("datetime2");
 
+                b.Property<long>("ReturnedAmount")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
+
                 b.Property<DateTime?>("ShippedAt")
                     .HasColumnType("datetime2");
 
@@ -323,6 +327,83 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasIndex("OrderId");
 
                 b.ToTable("OrderItem");
+            });
+
+        modelBuilder.Entity("API.Entities.OrderAggregate.ReturnItem", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<int>("OrderItemId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Quantity")
+                    .HasColumnType("int");
+
+                b.Property<int>("ReturnRequestId")
+                    .HasColumnType("int");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderItemId");
+
+                b.HasIndex("ReturnRequestId");
+
+                b.ToTable("ReturnItems");
+            });
+
+        modelBuilder.Entity("API.Entities.OrderAggregate.ReturnRequest", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<string>("Answer")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime?>("DecidedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<string>("Note")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<int>("OrderId")
+                    .HasColumnType("int");
+
+                b.Property<int>("Reason")
+                    .HasColumnType("int");
+
+                b.Property<long?>("RefundAmount")
+                    .IsConcurrencyToken()
+                    .HasColumnType("bigint");
+
+                b.Property<DateTime?>("RefundedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("Status")
+                    .IsConcurrencyToken()
+                    .HasColumnType("int");
+
+                b.Property<bool>("StockReturned")
+                    .HasColumnType("bit");
+
+                b.HasKey("Id");
+
+                b.HasIndex("OrderId");
+
+                b.HasIndex("Status", "CreatedAt");
+
+                b.ToTable("Returns");
             });
 
         modelBuilder.Entity("API.Entities.Product", b =>
@@ -494,6 +575,40 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.HasIndex("ProductId", "IsHidden", "Rating");
 
                 b.ToTable("Reviews");
+            });
+
+        modelBuilder.Entity("API.Entities.StockAlert", b =>
+            {
+                var id = b.Property<int>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("int");
+
+                SqlServerPropertyBuilderExtensions.UseIdentityColumn(id);
+
+                b.Property<DateTime>("CreatedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<DateTime?>("NotifiedAt")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("ProductId")
+                    .HasColumnType("int");
+
+                b.Property<string>("UserId")
+                    .IsRequired()
+                    .HasMaxLength(450)
+                    .HasColumnType("nvarchar(450)");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserId");
+
+                b.HasIndex("ProductId", "NotifiedAt");
+
+                b.HasIndex("ProductId", "UserId")
+                    .IsUnique();
+
+                b.ToTable("StockAlerts");
             });
 
         modelBuilder.Entity("API.Entities.StockChange", b =>
@@ -941,6 +1056,34 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                     .IsRequired();
             });
 
+        modelBuilder.Entity("API.Entities.OrderAggregate.ReturnItem", b =>
+            {
+                b.HasOne("API.Entities.OrderAggregate.OrderItem", "OrderItem")
+                    .WithMany()
+                    .HasForeignKey("OrderItemId")
+                    .OnDelete(DeleteBehavior.Restrict)
+                    .IsRequired();
+
+                b.HasOne("API.Entities.OrderAggregate.ReturnRequest", null)
+                    .WithMany("Items")
+                    .HasForeignKey("ReturnRequestId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("OrderItem");
+            });
+
+        modelBuilder.Entity("API.Entities.OrderAggregate.ReturnRequest", b =>
+            {
+                b.HasOne("API.Entities.OrderAggregate.Order", "Order")
+                    .WithMany("Returns")
+                    .HasForeignKey("OrderId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Order");
+            });
+
         modelBuilder.Entity("API.Entities.ProductPhoto", b =>
             {
                 b.HasOne("API.Entities.Product", null)
@@ -954,6 +1097,25 @@ partial class StoreContextModelSnapshot : ModelSnapshot
             {
                 b.HasOne("API.Entities.Product", "Product")
                     .WithMany("Reviews")
+                    .HasForeignKey("ProductId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.HasOne("API.Entities.User", "User")
+                    .WithMany()
+                    .HasForeignKey("UserId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("Product");
+
+                b.Navigation("User");
+            });
+
+        modelBuilder.Entity("API.Entities.StockAlert", b =>
+            {
+                b.HasOne("API.Entities.Product", "Product")
+                    .WithMany("StockAlerts")
                     .HasForeignKey("ProductId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired();
@@ -1054,6 +1216,13 @@ partial class StoreContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("API.Entities.OrderAggregate.Order", b =>
             {
                 b.Navigation("OrderItems");
+
+                b.Navigation("Returns");
+            });
+
+        modelBuilder.Entity("API.Entities.OrderAggregate.ReturnRequest", b =>
+            {
+                b.Navigation("Items");
             });
 
         modelBuilder.Entity("API.Entities.Product", b =>
@@ -1061,6 +1230,8 @@ partial class StoreContextModelSnapshot : ModelSnapshot
                 b.Navigation("MorePhotos");
 
                 b.Navigation("Reviews");
+
+                b.Navigation("StockAlerts");
             });
 #pragma warning restore 612, 618
     }

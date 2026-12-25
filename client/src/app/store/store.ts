@@ -12,6 +12,7 @@ import { orderApi } from "../../features/orders/orderApi";
 import { adminApi } from "../../features/admin/adminApi";
 import { notificationsApi } from "../../features/notifications/notificationsApi";
 import { reviewsApi } from "../../features/reviews/reviewsApi";
+import { returnsApi } from "../../features/returns/returnsApi";
 
 export const store = configureStore({
   reducer: {
@@ -23,6 +24,7 @@ export const store = configureStore({
     [adminApi.reducerPath]: adminApi.reducer,
     [notificationsApi.reducerPath]: notificationsApi.reducer,
     [reviewsApi.reducerPath]: reviewsApi.reducer,
+    [returnsApi.reducerPath]: returnsApi.reducer,
     ui: uiSlice.reducer,
     catalog: catalogSlice.reducer,
   },
@@ -36,6 +38,7 @@ export const store = configureStore({
       adminApi.middleware,
       notificationsApi.middleware,
       reviewsApi.middleware,
+      returnsApi.middleware,
       stockSyncMiddleware,
       sessionMiddleware,
     ),

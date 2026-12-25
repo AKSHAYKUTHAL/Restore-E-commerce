@@ -14,6 +14,7 @@ import type { IAdminProduct } from "../../../app/models/admin";
 import ProductPhoto from "../../../app/shared/components/ProductPhoto";
 import StatusLabel from "../../../app/shared/components/StatusLabel";
 import StockLabel from "../../../app/shared/components/StockLabel";
+import WaitingForStock from "./WaitingForStock";
 import { describeStatus, getCurrentPrice } from "../../../lib/merchandising";
 import { currencyFormat } from "../../../lib/util";
 import { listTable } from "../components/listTable";
@@ -56,9 +57,7 @@ export default function ProductTable({
       <TableSortLabel
         active={isActive}
         direction={isDescending ? "desc" : "asc"}
-        onClick={() =>
-          onSort(isActive && !isDescending ? `${key}Desc` : key)
-        }
+        onClick={() => onSort(isActive && !isDescending ? `${key}Desc` : key)}
       >
         {label}
       </TableSortLabel>
@@ -67,9 +66,7 @@ export default function ProductTable({
 
   return (
     <TableContainer>
-      <Table
-        sx={listTable}
-      >
+      <Table sx={listTable}>
         <TableHead>
           <TableRow>
             <TableCell padding="checkbox">
@@ -83,21 +80,11 @@ export default function ProductTable({
               />
             </TableCell>
             <TableCell>{renderSortLabel("Product", "name")}</TableCell>
-            <TableCell
-              align="right"
-            >
+            <TableCell align="right">
               {renderSortLabel("Price", "price")}
             </TableCell>
-            <TableCell
-              align="right"
-            >
-              Cost
-            </TableCell>
-            <TableCell
-              align="right"
-            >
-              Profit
-            </TableCell>
+            <TableCell align="right">Cost</TableCell>
+            <TableCell align="right">Profit</TableCell>
             <TableCell>{renderSortLabel("Stock", "stock")}</TableCell>
             <TableCell aria-label="Actions" />
           </TableRow>
@@ -151,18 +138,14 @@ export default function ProductTable({
                     </div>
                   </Box>
                 </TableCell>
-                <TableCell
-                  align="right"
-                >
+                <TableCell align="right">
                   {isDeleted ? (
                     currencyFormat(price)
                   ) : (
                     <PriceEditor product={product} />
                   )}
                 </TableCell>
-                <TableCell
-                  align="right"
-                >
+                <TableCell align="right">
                   {isDeleted ? (
                     costPrice !== null && currencyFormat(costPrice)
                   ) : (
@@ -172,10 +155,12 @@ export default function ProductTable({
                 <TableCell
                   align="right"
                   sx={{
-                    ...(profit !== null && profit < 0 && { color: "error.main" }),
+                    ...(profit !== null &&
+                      profit < 0 && { color: "error.main" }),
                   }}
                 >
-                  {profit !== null && `${Math.round((profit / currentPrice) * 100)}%`}
+                  {profit !== null &&
+                    `${Math.round((profit / currentPrice) * 100)}%`}
                 </TableCell>
                 <TableCell>
                   {isDeleted ? (
@@ -183,6 +168,7 @@ export default function ProductTable({
                   ) : (
                     <StockEditor product={product} />
                   )}
+                  <WaitingForStock count={product.waitingForStock} />
                 </TableCell>
                 <TableCell
                   align="right"

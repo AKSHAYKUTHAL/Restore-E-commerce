@@ -92,9 +92,16 @@ export default function HelpPage() {
         title="Returns"
       >
         <Typography>
-          You can send unused products back within {returnDays} days. Write to
-          us first, with your order number. After we refund you, it can take 5
-          to 10 days before the money is on your card.
+          You can send unused products back within {returnDays} days of
+          delivery. Open the order in{" "}
+          <MuiLink
+            component={Link}
+            to="/orders"
+          >
+            your orders
+          </MuiLink>{" "}
+          and choose Return items. We'll email you how to send them. After we
+          refund you, it can take 5 to 10 days before the money is on your card.
         </Typography>
       </Section>
 
