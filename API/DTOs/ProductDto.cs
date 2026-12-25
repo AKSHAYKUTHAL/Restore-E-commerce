@@ -25,6 +25,10 @@ public class ProductDto
     public string? Colour { get; set; }
     public string? ColourGroup { get; set; }
 
+    // The average of the shown reviews, from 1 to 5. Null without reviews
+    public double? Rating { get; set; }
+    public int ReviewCount { get; set; }
+
     // The same model in every colour, with this one. Empty when there is only one
     public List<ProductColourDto> Colours { get; set; } = [];
 }

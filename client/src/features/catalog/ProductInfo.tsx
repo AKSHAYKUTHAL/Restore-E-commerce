@@ -1,16 +1,11 @@
 import { Add, Remove } from "@mui/icons-material";
-import {
-  Box,
-  Button,
-  Grid2,
-  IconButton,
-  Typography,
-} from "@mui/material";
+import { Box, Button, Grid2, IconButton, Typography } from "@mui/material";
 import { useRef, useState } from "react";
 import { setCartOpen } from "../../app/layout/uiSlice";
 import type { IProduct } from "../../app/models/product";
 import PriceLabel from "../../app/shared/components/PriceLabel";
 import SaleChip from "../../app/shared/components/SaleChip";
+import StarRating from "../../app/shared/components/StarRating";
 import StockLabel from "../../app/shared/components/StockLabel";
 import { useAppDispatch } from "../../app/store/store";
 import { showMoment } from "../../lib/dates";
@@ -83,11 +78,11 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
             size="large"
             onClick={() => dispatch(setCartOpen(true))}
             sx={{
-                  flexGrow: 1,
-                  maxWidth: { sm: 380 },
-                  px: { xs: 1.5, sm: 4 },
-                  whiteSpace: "nowrap",
-                }}
+              flexGrow: 1,
+              maxWidth: { sm: 380 },
+              px: { xs: 1.5, sm: 4 },
+              whiteSpace: "nowrap",
+            }}
           >
             View cart
           </Button>
@@ -117,11 +112,11 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
             disabled={isUpdating || isPreview}
             onClick={handleAdd}
             sx={{
-                  flexGrow: 1,
-                  maxWidth: { sm: 380 },
-                  px: { xs: 1.5, sm: 4 },
-                  whiteSpace: "nowrap",
-                }}
+              flexGrow: 1,
+              maxWidth: { sm: 380 },
+              px: { xs: 1.5, sm: 4 },
+              whiteSpace: "nowrap",
+            }}
           >
             Add to cart, {currencyFormat(product.price * quantity)}
           </Button>
@@ -157,6 +152,30 @@ export default function ProductInfo({ product, isPreview = false }: Props) {
             sx={{ mt: 0.5, border: "1px solid rgb(128 140 160 / .5)" }}
           />
         </Box>
+        {!isPreview && product.rating && product.reviewCount ? (
+          <Box
+            component="a"
+            href="#reviews"
+            onClick={(event: React.MouseEvent) => {
+              event.preventDefault();
+              document
+                .getElementById("reviews")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+            sx={{
+              display: "inline-flex",
+              mt: 1,
+              color: "inherit",
+              textDecoration: "none",
+              "&:hover span": { textDecoration: "underline" },
+            }}
+          >
+            <StarRating
+              rating={product.rating}
+              count={product.reviewCount}
+            />
+          </Box>
+        ) : null}
         <Box
           sx={{
             display: "flex",

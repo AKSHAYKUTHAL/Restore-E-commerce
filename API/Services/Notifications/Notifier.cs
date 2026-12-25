@@ -53,7 +53,7 @@ public class Notifier(StoreContext context)
             order,
             NotificationKinds.OrderDelivered,
             $"Order #{order.Id} has arrived",
-            "We hope you enjoy your new gear.",
+            "We hope you enjoy your new gear. You can now review what you bought.",
             $"/orders/{order.Id}"
         );
 
@@ -125,6 +125,36 @@ public class Notifier(StoreContext context)
             email.OrderId,
             email.To
         );
+
+    public void NewReview(Review review, string productName) =>
+        ForAdmins(
+            NotificationKinds.NewReview,
+            $"New {review.Rating}-star review of {productName}",
+            Shorten(review.Title ?? review.Text) is { } words
+                ? $"{review.Name}: \"{words}\""
+                : $"By {review.Name}, without words.",
+            "/admin/reviews",
+            null,
+            productName
+        );
+
+    /// <summary>For the writer of the review, who needs its product and user loaded.</summary>
+    public void ReviewReply(Review review) =>
+        context.Notifications.Add(
+            new Notification
+            {
+                ForEmail = review.User.Email,
+                Kind = NotificationKinds.ReviewReply,
+                Title = $"The shop replied to your review of {review.Product.Name}",
+                Text = Shorten(review.Reply),
+                Link = $"/catalog/{review.ProductId}#reviews",
+            }
+        );
+
+    private static string? Shorten(string? text) =>
+        text == null ? null
+        : text.Length <= 140 ? text
+        : text[..137].TrimEnd() + "...";
 
     /// <summary>The customer has paid after all, so an earlier failure no longer matters.</summary>
     public Task ForgetFailedPayment(Order order) =>

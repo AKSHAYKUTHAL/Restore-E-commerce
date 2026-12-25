@@ -4,6 +4,7 @@ import { useRef, useState, type PointerEvent } from "react";
 import { Link, useViewTransitionState } from "react-router-dom";
 import type { IProduct } from "../../app/models/product";
 import PriceLabel from "../../app/shared/components/PriceLabel";
+import StarRating from "../../app/shared/components/StarRating";
 import SaleChip from "../../app/shared/components/SaleChip";
 import { flyToCart } from "../../lib/flyToCart";
 import { getStockStatus } from "../../lib/stock";
@@ -156,6 +157,14 @@ export default function ProductCard({ product, morph = true }: Props) {
           />
         </Box>
       )}
+      {product.rating && product.reviewCount ? (
+        <Box sx={{ mt: 0.5 }}>
+          <StarRating
+            rating={product.rating}
+            count={product.reviewCount}
+          />
+        </Box>
+      ) : null}
       <Box sx={{ display: "flex", alignItems: "flex-end", mt: 0.5 }}>
         <Box sx={{ flexGrow: 1 }}>
           <Typography color="text.secondary">

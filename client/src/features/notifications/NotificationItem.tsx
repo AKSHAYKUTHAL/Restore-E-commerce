@@ -6,6 +6,8 @@ import {
   LockOutlined,
   MailOutline,
   NotificationsNone,
+  RateReviewOutlined,
+  ChatBubbleOutline,
   RemoveShoppingCart,
   ReportProblemOutlined,
   ShoppingBagOutlined,
@@ -37,6 +39,8 @@ const looks: Record<string, { icon: ComponentType<SvgIconProps>; tone: Tone }> =
     OutOfStock: { icon: RemoveShoppingCart, tone: "problem" },
     EmailFailed: { icon: MailOutline, tone: "problem" },
     OrderReleased: { icon: TimerOffOutlined, tone: "plain" },
+    NewReview: { icon: RateReviewOutlined, tone: "plain" },
+    ReviewReply: { icon: ChatBubbleOutline, tone: "plain" },
   };
 
 const toneColors: Record<Tone, string> = {

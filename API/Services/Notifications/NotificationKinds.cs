@@ -24,6 +24,7 @@ public static class NotificationKinds
     public const string OrderDelivered = "OrderDelivered";
     public const string OrderRefunded = "OrderRefunded";
     public const string PasswordChanged = "PasswordChanged";
+    public const string ReviewReply = "ReviewReply";
 
     public const string NewOrder = "NewOrder";
     public const string CheckPayment = "CheckPayment";
@@ -32,6 +33,7 @@ public static class NotificationKinds
     public const string OutOfStock = "OutOfStock";
     public const string EmailFailed = "EmailFailed";
     public const string OrderReleased = "OrderReleased";
+    public const string NewReview = "NewReview";
 
     public static readonly IReadOnlyList<NotificationKind> All =
     [
@@ -47,6 +49,7 @@ public static class NotificationKinds
             false,
             IsAlwaysOn: true
         ),
+        new(ReviewReply, "Reply to your review", "When the shop answers a review you wrote", false),
         new(NewOrder, "New order", "When a customer pays", true),
         new(CheckPayment, "Payment to check", "When a payment doesn't match the order total", true),
         new(
@@ -87,6 +90,13 @@ public static class NotificationKinds
                 "/admin/orders?status=PaymentFailed",
                 "Orders "
             )
+        ),
+        new(
+            NewReview,
+            "New review",
+            "When a customer reviews a product",
+            true,
+            Group: new(n => $"{n} new reviews", "/admin/reviews", "Of ")
         ),
     ];
 

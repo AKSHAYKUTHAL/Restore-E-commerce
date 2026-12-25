@@ -32,6 +32,7 @@ import PreviewPage from "../../features/admin/products/PreviewPage";
 import ProductsPage from "../../features/admin/products/ProductsPage";
 import ReorderPage from "../../features/admin/reorder/ReorderPage";
 import NotificationsPage from "../../features/notifications/NotificationsPage";
+import AdminReviewsPage from "../../features/admin/reviews/AdminReviewsPage";
 
 export const router = createBrowserRouter([
   {
@@ -64,6 +65,7 @@ export const router = createBrowserRouter([
               { path: "reorder", element: <ReorderPage /> },
               { path: "home", element: <HomeProductsPage /> },
               { path: "emails", element: <EmailsPage /> },
+              { path: "reviews", element: <AdminReviewsPage /> },
               { path: "orders", element: <AdminOrdersPage /> },
               { path: "orders/:id", element: <AdminOrderPage /> },
               {

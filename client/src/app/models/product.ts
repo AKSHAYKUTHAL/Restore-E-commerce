@@ -27,6 +27,9 @@ export interface IProduct {
   quantityInStock: number;
   isNew?: boolean;
   colour?: string | null;
+  // The average of the reviews, from 1 to 5. Null without reviews
+  rating?: number | null;
+  reviewCount?: number;
   // With this one. Empty when there is only one
   colours?: ProductColour[];
 }

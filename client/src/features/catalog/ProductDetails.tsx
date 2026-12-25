@@ -7,6 +7,7 @@ import {
   useFetchProductsQuery,
 } from "./catalogApi";
 import ProductInfo from "./ProductInfo";
+import ReviewsSection from "../reviews/ReviewsSection";
 import ProductRail from "./ProductRail";
 
 export default function ProductDetails() {
@@ -55,6 +56,10 @@ export default function ProductDetails() {
           mt: { xs: 8, md: 13 },
         }}
       >
+        <ReviewsSection
+          key={product.id}
+          product={product}
+        />
         <Look product={product} />
         <RelatedProducts product={product} />
       </Box>
@@ -87,9 +92,8 @@ function RelatedProducts({ product }: { product: IProduct }) {
   // Its other colours are above already
   const colours = product.colours?.map((x) => x.id) ?? [];
   const related =
-    data?.items.filter(
-      (x) => x.id !== product.id && !colours.includes(x.id),
-    ) ?? [];
+    data?.items.filter((x) => x.id !== product.id && !colours.includes(x.id)) ??
+    [];
 
   return (
     <ProductRail

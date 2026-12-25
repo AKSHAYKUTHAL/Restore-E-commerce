@@ -1,4 +1,5 @@
 import { Box, Typography } from "@mui/material";
+import type { ReactNode } from "react";
 import PriceLabel from "./PriceLabel";
 import ProductPhoto from "./ProductPhoto";
 
@@ -13,9 +14,11 @@ type Props = {
   };
   // A problem with this item, such as "Out of stock"
   problem?: string;
+  // Such as a link to review it
+  action?: ReactNode;
 };
 
-export default function OrderLine({ item, problem }: Props) {
+export default function OrderLine({ item, problem, action }: Props) {
   return (
     <Box
       component="li"
@@ -44,6 +47,7 @@ export default function OrderLine({ item, problem }: Props) {
             {problem}
           </Typography>
         )}
+        {action}
       </Box>
       <Typography sx={{ fontWeight: 700, textAlign: "right" }}>
         <PriceLabel
