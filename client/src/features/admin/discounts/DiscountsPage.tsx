@@ -167,7 +167,11 @@ export default function DiscountsPage() {
 
 function CodeRow({ code }: { code: DiscountCode }) {
   const [setActive, { isLoading }] = useSetDiscountActiveMutation();
-  const chip = statusChips[code.status];
+  // A status this page doesn't know shows as it comes
+  const chip = statusChips[code.status] ?? {
+    label: String(code.status),
+    color: "default",
+  };
   const rules = [
     code.minimumAmount ? `Spend ${currencyFormat(code.minimumAmount)}+` : null,
     code.firstOrderOnly ? "First order only" : null,
