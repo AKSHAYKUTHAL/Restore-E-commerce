@@ -6,6 +6,8 @@ using API.RequestHelpers;
 using API.Services;
 using API.Services.Emails;
 using API.Services.Notifications;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -60,9 +62,42 @@ builder
     .AddRoles<IdentityRole>()
     .AddEntityFrameworkStores<StoreContext>();
 
+// "Continue with Google", only once the keys from Google Cloud are set
+if (GoogleSignIn.IsSetUp(builder.Configuration))
+{
+    builder
+        .Services.AddAuthentication()
+        .AddGoogle(opt =>
+        {
+            opt.ClientId = builder.Configuration["Authentication:Google:ClientId"]!;
+            opt.ClientSecret = builder.Configuration["Authentication:Google:ClientSecret"]!;
+            // Also the address to add to the Google Cloud client
+            opt.CallbackPath = "/api/signin-google";
+            opt.SignInScheme = IdentityConstants.ExternalScheme;
+            // Only a confirmed email may sign in to the account of that email
+            opt.ClaimActions.MapJsonKey(GoogleSignIn.EmailVerified, "email_verified");
+            // For example "Cancel" on Google's page: back to the shop, not an error page
+            opt.Events.OnRemoteFailure = ctx =>
+            {
+                ctx.Response.Redirect("/api/account/google/callback?failed=true");
+                ctx.HandleResponse();
+                return Task.CompletedTask;
+            };
+        });
+}
+
+// Azure answers https and passes requests on as http: Google must be sent back to https
+builder.Services.Configure<ForwardedHeadersOptions>(opt =>
+{
+    opt.ForwardedHeaders = ForwardedHeaders.XForwardedProto;
+    opt.KnownIPNetworks.Clear();
+    opt.KnownProxies.Clear();
+});
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
+app.UseForwardedHeaders();
 app.UseMiddleware<ExceptionMiddleware>();
 
 app.UseDefaultFiles();

@@ -3,6 +3,8 @@ export type User = {
   // Null for accounts from before this was asked
   name: string | null;
   roles: string[];
+  // False for accounts made with Google, until they choose a password
+  hasPassword?: boolean;
 };
 
 export type Address = {

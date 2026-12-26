@@ -60,7 +60,7 @@ public class UpdateProfileDto
 
 public class ChangePasswordDto
 {
-    [Required]
+    // Empty for accounts that only sign in with Google
     public string CurrentPassword { get; set; } = string.Empty;
 
     [Required]

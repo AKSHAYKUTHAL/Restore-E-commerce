@@ -2,6 +2,7 @@ import { Check } from "@mui/icons-material";
 import { Alert, Box, Tab, Tabs, Typography } from "@mui/material";
 import { useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
+import GoogleButton from "./GoogleButton";
 import type { AuthEmail } from "./useAuthEmail";
 
 const reasons = [
@@ -137,6 +138,7 @@ export default function AuthPage() {
               : "Sign in or create an account to continue."}
           </Alert>
         )}
+        <GoogleButton />
         <Outlet context={{ email, setEmail } satisfies AuthEmail} />
       </Box>
     </Box>

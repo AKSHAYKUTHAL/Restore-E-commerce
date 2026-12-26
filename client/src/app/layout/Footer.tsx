@@ -43,6 +43,8 @@ export default function Footer() {
         { label: "Returns", to: "/contacts#returns" },
         { label: "Questions", to: "/contacts#questions" },
         { label: "Contact", to: "/contacts#contact" },
+        { label: "Privacy", to: "/privacy" },
+        { label: "Terms", to: "/terms" },
       ],
     },
     {

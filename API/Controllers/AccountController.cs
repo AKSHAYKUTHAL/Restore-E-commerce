@@ -87,6 +87,8 @@ public class AccountController(
                 user.UserName,
                 Name = user.FullName,
                 Roles = roles,
+                // Accounts made with Google have none until they choose one
+                HasPassword = await signInManager.UserManager.HasPasswordAsync(user),
             }
         );
     }
@@ -127,6 +129,25 @@ public class AccountController(
 
         if (user == null)
             return Unauthorized();
+
+        // A Google account choosing its first password: there is no current one to check
+        if (!await signInManager.UserManager.HasPasswordAsync(user))
+        {
+            var added = await signInManager.UserManager.AddPasswordAsync(
+                user,
+                passwordDto.NewPassword
+            );
+
+            if (!added.Succeeded)
+                return BadRequest(Describe(added));
+
+            emails.PasswordChanged(user);
+            notifications.PasswordChanged(user);
+            await SaveEmails();
+            await signInManager.RefreshSignInAsync(user);
+
+            return NoContent();
+        }
 
         // Counts wrong tries, so someone at an open computer can't keep guessing
         var check = await signInManager.CheckPasswordSignInAsync(

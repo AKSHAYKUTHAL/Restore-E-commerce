@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import PasswordField from "../../app/shared/components/PasswordField";
 import { getErrorMessage } from "../../lib/getErrorMessage";
 import {
+  firstPasswordSchema,
   passwordSchema,
   type PasswordSchema,
 } from "../../lib/schemas/accountSchemas";
@@ -12,7 +13,13 @@ import { useChangePasswordMutation } from "./accountApi";
 import AccountSection from "./AccountSection";
 import PasswordRules from "./PasswordRules";
 
-export default function PasswordSection({ email }: { email: string }) {
+type Props = {
+  email: string;
+  // Accounts made with Google choose their first password, without a current one
+  hasPassword: boolean;
+};
+
+export default function PasswordSection({ email, hasPassword }: Props) {
   const [changePassword, { isLoading, error }] = useChangePasswordMutation();
   const {
     control,
@@ -22,7 +29,7 @@ export default function PasswordSection({ email }: { email: string }) {
     formState: { errors },
   } = useForm<PasswordSchema>({
     mode: "onTouched",
-    resolver: zodResolver(passwordSchema),
+    resolver: zodResolver(hasPassword ? passwordSchema : firstPasswordSchema),
     defaultValues: { currentPassword: "", newPassword: "" },
   });
   const newPassword = useWatch({ control, name: "newPassword" });
@@ -31,7 +38,9 @@ export default function PasswordSection({ email }: { email: string }) {
     try {
       await changePassword(data).unwrap();
       reset();
-      toast.success("Your password is changed");
+      toast.success(
+        hasPassword ? "Your password is changed" : "Your password is saved",
+      );
     } catch {
       // Shown above the fields
     }
@@ -40,7 +49,11 @@ export default function PasswordSection({ email }: { email: string }) {
   return (
     <AccountSection
       title="Password"
-      description="Changing it also signs you out on your other devices, within half an hour."
+      description={
+        hasPassword
+          ? "Changing it also signs you out on your other devices, within half an hour."
+          : "You sign in with Google. Choose a password to also sign in with your email."
+      }
     >
       <Box
         component="form"
@@ -63,13 +76,15 @@ export default function PasswordSection({ email }: { email: string }) {
           autoComplete="username"
           value={email}
         />
-        <PasswordField
-          label="Current password"
-          autoComplete="current-password"
-          {...register("currentPassword")}
-          error={!!errors.currentPassword}
-          helperText={errors.currentPassword?.message}
-        />
+        {hasPassword && (
+          <PasswordField
+            label="Current password"
+            autoComplete="current-password"
+            {...register("currentPassword")}
+            error={!!errors.currentPassword}
+            helperText={errors.currentPassword?.message}
+          />
+        )}
         <PasswordField
           label="New password"
           autoComplete="new-password"
@@ -84,7 +99,7 @@ export default function PasswordSection({ email }: { email: string }) {
           loading={isLoading}
           sx={{ justifySelf: "start" }}
         >
-          Change password
+          {hasPassword ? "Change password" : "Save password"}
         </Button>
       </Box>
     </AccountSection>

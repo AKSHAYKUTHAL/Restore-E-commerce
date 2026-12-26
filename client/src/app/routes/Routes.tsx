@@ -35,6 +35,8 @@ import NotificationsPage from "../../features/notifications/NotificationsPage";
 import AdminReviewsPage from "../../features/admin/reviews/AdminReviewsPage";
 import AdminReturnsPage from "../../features/admin/returns/AdminReturnsPage";
 import DiscountsPage from "../../features/admin/discounts/DiscountsPage";
+import PrivacyPage from "../../features/legal/PrivacyPage";
+import TermsPage from "../../features/legal/TermsPage";
 
 export const router = createBrowserRouter([
   {
@@ -99,6 +101,8 @@ export const router = createBrowserRouter([
       { path: "catalog", element: <Catalog /> },
       { path: "catalog/:id", element: <ProductDetails /> },
       { path: "contacts", element: <HelpPage /> },
+      { path: "privacy", element: <PrivacyPage /> },
+      { path: "terms", element: <TermsPage /> },
       // Also when signed in, because the link can be opened anywhere
       { path: "reset-password", element: <ResetPasswordPage /> },
       { path: "favourites", element: <FavouritesPage /> },
