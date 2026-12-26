@@ -6,7 +6,10 @@ export const passwordRules = [
   { label: "A lowercase letter", test: (x: string) => /[a-z]/.test(x) },
   { label: "An uppercase letter", test: (x: string) => /[A-Z]/.test(x) },
   { label: "A number", test: (x: string) => /\d/.test(x) },
-  { label: "A symbol, such as ! or ?", test: (x: string) => /[^a-zA-Z\d]/.test(x) },
+  {
+    label: "A symbol, such as ! or ?",
+    test: (x: string) => /[^a-zA-Z\d]/.test(x),
+  },
 ];
 
 const email = z.email("Type your email address");
@@ -41,6 +44,12 @@ export const registerSchema = nameSchema.extend({
 
 export const passwordSchema = z.object({
   currentPassword: z.string().min(1, "Type your current password"),
+  newPassword,
+});
+
+// For accounts made with Google, which have no password yet
+export const firstPasswordSchema = z.object({
+  currentPassword: z.string(),
   newPassword,
 });
 

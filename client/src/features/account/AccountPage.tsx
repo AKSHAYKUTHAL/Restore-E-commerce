@@ -50,7 +50,10 @@ export default function AccountPage() {
         >
           <Box sx={{ display: "grid", gap: 2.5 }}>
             <ProfileSection user={user} />
-            <PasswordSection email={user.email} />
+            <PasswordSection
+              email={user.email}
+              hasPassword={user.hasPassword ?? true}
+            />
           </Box>
           <Box sx={{ display: "grid", gap: 2.5 }}>
             <AddressSection />

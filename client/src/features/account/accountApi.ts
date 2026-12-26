@@ -73,6 +73,12 @@ export const accountApi = createApi({
     changePassword: builder.mutation<void, PasswordSchema>({
       query: (body) => ({ url: "account/password", method: "PUT", body }),
       extraOptions: { hideErrorPopup: true },
+      // A first password changes what the page shows
+      invalidatesTags: ["UserInfo"],
+    }),
+    // Whether the shop has the keys for "Continue with Google"
+    googleAvailable: builder.query<boolean, void>({
+      query: () => "account/google/available",
     }),
     userInfo: builder.query<User | null, void>({
       query: () => "account/user-info",
@@ -126,6 +132,7 @@ export const {
   useUpdateProfileMutation,
   useChangePasswordMutation,
   useUserInfoQuery,
+  useGoogleAvailableQuery,
   useFetchAddressQuery,
   useUpdateUserAddressMutation,
 } = accountApi;
